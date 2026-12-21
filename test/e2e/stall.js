@@ -1,5 +1,7 @@
 // แถว "ค้างไม่เล่นเกิน 45 วินาที": จำลองโดยให้เครื่องเล่นรายงานว่ากำลังโหลดค้าง
-import { launch, check, done, assert, sleep } from './lib.js';
+import { launch, check, done, assert, sleep, needsWindow } from './lib.js';
+
+needsWindow();
 
 const freeze = 'const p = window.karaoke.player.raw; const t = p.getCurrentTime(); p.getPlayerState = () => 3; p.getCurrentTime = () => t;';
 

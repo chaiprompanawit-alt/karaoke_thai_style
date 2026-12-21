@@ -3,7 +3,9 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { launch, connect, check, done, assert, waitFor, sleep } from './lib.js';
+import { launch, connect, check, done, assert, waitFor, sleep, needsWindow } from './lib.js';
+
+needsWindow();
 
 const PORT = 8821;
 // --mute-audio ทำให้เสียงที่จับได้เงียบไปด้วย จึงใช้ --disable-audio-output ซึ่งไม่ออกลำโพงแต่ยังจับเสียงได้

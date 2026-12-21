@@ -48,6 +48,16 @@ export async function connect(wsUrl) {
   });
 }
 
+// Chrome ตัวเต็มแต่ไม่ขึ้นหน้าต่างบนจอ จะได้ไม่เด้งรบกวนคนใช้เครื่อง
+const HIDDEN = ' --ozone-platform=headless';
+
+// ชุดที่ซ่อนหน้าต่างไม่ได้: YouTube ตัดคลิปกลางทาง หรือไม่มีเสียงให้จับ
+export function needsWindow() {
+  if (process.env.KARAOKE_TEST_WINDOW) return;
+  console.log('ข้าม  ชุดนี้ต้องขึ้นหน้าต่างบนจอ รันด้วย KARAOKE_TEST_WINDOW=1');
+  process.exit(0);
+}
+
 const KEYS = {
   Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40],
   Delete: ['Delete', 46], Home: ['Home', 36], F5: ['F5', 116], F6: ['F6', 117], F7: ['F7', 118], F8: ['F8', 119],
@@ -63,10 +73,14 @@ export async function launch({ port, env = {}, profile, flags = '', headful = fa
     stdio: ['ignore', 'ignore', 'pipe'],
     env: {
       ...process.env, ...env, KARAOKE_PORT: String(port), KARAOKE_PROFILE: profile,
-      KARAOKE_CHROME_FLAGS: `${headful ? '--window-size=900,600' : '--headless=new --window-size=1920,1080'}${mute ? ' --mute-audio' : ''} --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${debugPort} ${flags}`,
+      KARAOKE_CHROME_FLAGS: `${headful ? `--window-size=900,600${process.env.KARAOKE_TEST_WINDOW ? '' : HIDDEN}` : '--headless=new --window-size=1920,1080'}${mute ? ' --mute-audio' : ''} --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${debugPort} ${flags}`,
       ...(headful ? { KARAOKE_WINDOW: '' } : {}),
     },
   });
+  // ถูกสั่งหยุดกลางทาง ต้องไม่ทิ้ง Chrome กับเซิร์ฟเวอร์ค้างไว้
+  const cleanUp = () => { child.kill(); if (!serverWasUp) stopServer(port); };
+  child.on('exit', () => process.off('exit', cleanUp));
+  process.on('exit', cleanUp);
   let stderr = '';
   child.stderr.on('data', (d) => { stderr = (stderr + d).slice(-4000); });
   const exited = new Promise((r) => child.on('exit', r));
@@ -134,6 +148,8 @@ export async function launch({ port, env = {}, profile, flags = '', headful = fa
   await app.wait('สคริปต์หน้าเว็บ', '!!window.karaoke', 15000);
   return app;
 }
+
+for (const signal of ['SIGTERM', 'SIGINT', 'SIGHUP']) process.on(signal, () => process.exit(1));
 
 let failed = 0;
 export async function check(name, fn) {

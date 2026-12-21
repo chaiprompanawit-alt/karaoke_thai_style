@@ -1,5 +1,7 @@
-import { launch, check, done, assert } from './lib.js';
+import { launch, check, done, assert, needsWindow } from './lib.js';
 import { GOOD, item, problemTools } from './problem-tools.js';
+
+needsWindow();
 
 await Promise.all([['yt-dlp พัง', '/bin/false', 8814], ['ไม่มี yt-dlp', '/nonexistent/yt-dlp', 8816]].map(([label, bin, port]) =>
   check(`${label}: เพลงกับคิวยังทำงาน และบอกให้อัปเดต`, async () => {

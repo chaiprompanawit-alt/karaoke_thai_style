@@ -1,8 +1,10 @@
 // ขั้น 4: จบ 5 รอบได้ 5 เพลงไม่ซ้ำ และเพลงจองมาก่อนเพลงอัตโนมัติ
 // ใช้หน้าต่างจริง เพราะโหมดไม่มีหน้าจอ YouTube ตัดสตรีมหลังราว 45 วินาที
-import { launch, check, done, assert, root } from './lib.js';
+import { launch, check, done, assert, root, needsWindow } from './lib.js';
 import { readFileSync } from 'node:fs';
 import { isKaraoke, isSung, sameSong, artistSet } from '../../lib/rank.js';
+
+needsWindow();
 
 const seeds = JSON.parse(readFileSync(new URL('data/seeds.json', root)));
 const artists = artistSet(seeds.artists);

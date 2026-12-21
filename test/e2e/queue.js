@@ -1,6 +1,8 @@
 // ขั้น 2: จอง 2 เพลง จบแล้วเพลงที่สองขึ้นเอง และปิดเปิดใหม่คิวยังอยู่
-import { launch, check, done, assert, sleep } from './lib.js';
+import { launch, check, done, assert, sleep, needsWindow } from './lib.js';
 import fs from 'node:fs';
+
+needsWindow();
 
 let app = await launch({ port: 8802, headful: true });
 const { profile } = app;
