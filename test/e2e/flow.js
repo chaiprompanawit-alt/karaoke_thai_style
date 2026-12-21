@@ -88,11 +88,11 @@ await check('พิมพ์ค้างไว้แล้วกด ↑↓ เ�
   await app.key('Escape');
 });
 
-await check('ไม่กดอะไร 8 วินาที คิวปิดเอง', async () => {
+await check('ไม่กดอะไร 5 วินาที คิวปิดเอง', async () => {
   await app.key('ArrowDown');
-  await sleep(5000);
+  await sleep(3000);
   await app.key('ArrowDown');
-  await sleep(5000);
+  await sleep(3000);
   assert.equal(await mode(), 'queue', 'กดอยู่ต้องไม่ปิด');
   await app.wait('คิวปิด', "document.body.dataset.mode === 'none'", 5000);
 });

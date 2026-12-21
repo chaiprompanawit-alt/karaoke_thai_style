@@ -60,11 +60,11 @@ export function needsWindow() {
 
 const KEYS = {
   Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39],
-  Delete: ['Delete', 46], Home: ['Home', 36], F5: ['F5', 116], F6: ['F6', 117], F7: ['F7', 118], F8: ['F8', 119],
+  Delete: ['Delete', 46], Home: ['Home', 36], F1: ['F1', 112], F2: ['F2', 113], F3: ['F3', 114], F5: ['F5', 116], F6: ['F6', 117], F7: ['F7', 118], F8: ['F8', 119],
   Minus: ['-', 189, '-'], Equal: ['=', 187, '='], NumpadAdd: ['+', 107, '+'], NumpadSubtract: ['-', 109, '-'],
 };
 
-export async function launch({ port, env = {}, profile, flags = '', headful = false, mute = true }) {
+export async function launch({ port, env = {}, profile, flags = '', headful = false, mute = true, home = false }) {
   const debugPort = port + 1000;
   const own = !profile;
   profile ||= fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-test-'));
@@ -109,6 +109,11 @@ export async function launch({ port, env = {}, profile, flags = '', headful = fa
     async click(x, y) {
       for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
     },
+    // เปิดโปรแกรมแล้วจะรอที่หน้า Home กด F5 เพื่อเริ่มเพลงเหมือนก่อนมีหน้านี้
+    async leaveHome() {
+      await app.wait('หน้า Home', "document.body.dataset.home === 'wait'");
+      await app.key('F5');
+    },
     async size(width, height) {
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
       await sleep(400);
@@ -146,6 +151,7 @@ export async function launch({ port, env = {}, profile, flags = '', headful = fa
   };
   await send('Runtime.enable');
   await app.wait('สคริปต์หน้าเว็บ', '!!window.karaoke', 15000);
+  if (!home) await app.leaveHome();
   return app;
 }
 

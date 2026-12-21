@@ -6,7 +6,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const waiting = ['stall', 'problem-loop', 'problem-ytdlp', 'problem-offline-start', 'flow', 'auto', 'problems', 'queue', 'launcher', 'api', 'intro'];
+const waiting = ['stall', 'problem-loop', 'problem-ytdlp', 'problem-offline-start', 'flow', 'auto', 'problems', 'queue', 'launcher', 'api', 'intro', 'recommend', 'home', 'power'];
 const failed = [];
 const skipped = [];
 const running = new Set();

@@ -2,6 +2,8 @@
 [hidden] { display: none !important; }
 :root {
   --bg: #0d0f14; --panel: #171a22; --line: #2a2f3b; --text: #f2f3f5; --dim: #9aa1ad; --red: #c8102e; --amber: #ffc857;
+  --glass: rgb(13 15 20 / .55); --glass-in: rgb(13 15 20 / .4); --glass-red: rgb(200 16 46 / .8);
+  --shade: 0 1px 2px #000, 0 0 6px #000; /* ตัวหนังสือบนพื้นโปร่ง ต้องอ่านได้แม้วิดีโอสว่าง */
   --big: clamp(21px, 1.5vw, 40px);
   --row: clamp(19px, 1.3vw, 34px);
   --small: clamp(15px, 0.95vw, 24px);
@@ -17,11 +19,23 @@ body {
 ol { list-style: none; }
 
 /* วิดีโอขนาดคงที่ หน้าต่างพิมพ์และคิวลอยทับเฉพาะตอนใช้ */
-#stage { flex: 1; min-height: 0; background: #000; overflow: hidden; }
+#stage { position: relative; flex: 1; min-height: 0; background: #000; overflow: hidden; }
 #stage > * { display: block; width: 100%; height: 100%; border: 0; }
 
+/* หน้า Home ปิดทับเครื่องเล่นไว้จนกว่าจะเริ่มเพลงแรก ฝั่งซ้ายของรูปเว้นว่างไว้ให้ปุ่ม */
+#home { position: absolute; inset: 0; display: flex; align-items: center; background: var(--bg) url("/home.jpg") center / cover; }
+#home-box { width: 42%; padding-left: 5.5%; display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--big) * .6); transition: opacity .12s; }
+#home h1 { font-size: clamp(56px, 5vw, 130px); line-height: 1.5; }
+#home p { font-size: var(--big); margin-bottom: calc(var(--big) * .5); }
+#home button { display: flex; align-items: center; gap: .7em; font: inherit; font-size: var(--big); color: var(--text); background: none; border: 2px solid rgb(255 255 255 / .35); border-radius: 10px; padding: .35em 1em; cursor: pointer; }
+#home #home-wait { font-size: calc(var(--big) * 1.3); font-weight: 700; background: var(--red); border-color: var(--red); }
+#home button:hover { border-color: #fff; }
+#home button:disabled { cursor: default; opacity: .75; }
+#home kbd { font: inherit; font-size: var(--small); font-weight: 400; border: 1px solid rgb(255 255 255 / .5); border-radius: 5px; padding: 0 .5em; }
+body[data-mode="search"] #home-box { opacity: 0; pointer-events: none; } /* หน้าต่างพิมพ์โปร่ง ตัวหนังสือจะซ้อนกัน */
+
 /* ซ่อนด้วย opacity เท่านั้น ช่องพิมพ์ต้องรับตัวอักษรแรกได้ตอนที่ยังมองไม่เห็น */
-.over { position: fixed; z-index: 2; background: rgb(23 26 34 / .96); opacity: 0; pointer-events: none; transition: opacity .12s; }
+.over { position: fixed; z-index: 2; background: var(--glass); text-shadow: var(--shade); opacity: 0; pointer-events: none; transition: opacity .12s; }
 body[data-mode="search"] #search, body[data-mode="queue"] #side { opacity: 1; pointer-events: auto; }
 .hint { font-size: var(--small); color: var(--dim); }
 
@@ -30,16 +44,37 @@ body[data-mode="search"] #search, body[data-mode="queue"] #side { opacity: 1; po
 #box { display: flex; align-items: center; gap: 12px; font-size: var(--big); }
 #box span { flex: none; color: var(--dim); }
 #q {
-  flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--bg);
+  flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--glass-in); text-shadow: inherit;
   border: 2px solid var(--red); border-radius: 6px; padding: 0 12px; line-height: 1.7; outline: none; caret-color: var(--amber);
 }
 #suggest { font-size: var(--small); color: var(--dim); height: 1.7em; margin: 2px 0; }
 #results { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; height: calc(var(--row) * 3.2 + var(--small) * 3.4 + 16px); }
-#results li { padding: 6px 12px; border: 2px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; }
-#results li.sel { border-color: #fff; background: var(--red); }
+#results li { padding: 6px 12px; border: 2px solid var(--line); border-radius: 6px; background: var(--glass-in); overflow: hidden; }
+#results li.sel { border-color: #fff; background: var(--glass-red); }
 #results .title { font-size: var(--row); height: 3.2em; }
 #results .meta { font-size: var(--small); }
 #results .empty { grid-column: 1 / -1; display: flex; align-items: center; color: var(--dim); font-size: var(--row); }
+
+/* เพลงแนะนำ ชิดซ้ายครึ่งบน ไม่ทับเนื้อเพลง */
+#recs { top: 16px; left: 16px; width: clamp(350px, 26vw, 660px); padding: 8px 10px 10px; border-radius: 10px; transform: translateX(-24px); transition: opacity .3s, transform .3s; }
+body[data-recs="on"]:not([data-mode="search"]) #recs { opacity: 1; pointer-events: auto; transform: none; }
+#recs h2 { font-size: var(--row); line-height: 1.6; }
+#recs h2 span { font-size: var(--small); font-weight: 400; color: var(--amber); }
+#rec-list li, .ghost { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 2px solid rgb(255 255 255 / .18); border-radius: 8px; background: var(--glass-in); cursor: pointer; }
+#rec-list li { margin-top: 6px; }
+#rec-list li:hover { border-color: #fff; }
+#rec-list li.booked { cursor: default; }
+#rec-list li.booked img { opacity: .4; }
+#rec-list li.booked .meta, #rec-list .num, .ghost .num { color: var(--amber); }
+#rec-list .num, .ghost .num { flex: none; font-size: var(--row); }
+#rec-list img, .ghost img { flex: none; width: 31%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 5px; }
+#rec-list .body, .ghost .body { min-width: 0; flex: 1; }
+#rec-list .title, .ghost .title { font-size: var(--row); line-height: 1.5; }
+#rec-list .meta, .ghost .meta { font-size: var(--small); }
+
+/* การ์ดที่กำลังวิ่งไปเข้าคิว */
+.ghost { position: fixed; z-index: 5; margin: 0; overflow: hidden; list-style: none; pointer-events: none; background: var(--glass-red); border-color: #fff; text-shadow: var(--shade); will-change: transform; }
+.ghost:not(:has(img)) { display: block; }
 
 #side { top: 0; right: 0; bottom: var(--bar); width: clamp(340px, 30vw, 700px); display: flex; flex-direction: column; border-left: 2px solid var(--line); }
 #side h1 { font-size: var(--big); padding: 6px 16px; border-bottom: 2px solid var(--line); }
@@ -61,7 +96,7 @@ body[data-mode="search"] #search, body[data-mode="queue"] #side { opacity: 1; po
 #tv-toggle[aria-checked="true"] i::after { left: 1.2em; }
 #tv-toggle[aria-checked="true"] b { color: var(--amber); }
 /* ที่อยู่ให้พิมพ์บนทีวี ค้างไว้จนทีวีต่อเข้ามา */
-#tv-info { position: fixed; z-index: 1; left: 16px; bottom: calc(var(--bar) + 16px); max-width: 60vw; padding: 8px 16px; background: rgb(23 26 34 / .96); border: 2px solid var(--line); border-radius: 6px; font-size: var(--small); }
+#tv-info { position: fixed; z-index: 1; left: 16px; bottom: calc(var(--bar) + 16px); max-width: 60vw; padding: 8px 16px; background: var(--glass); text-shadow: var(--shade); border: 2px solid var(--line); border-radius: 6px; font-size: var(--small); }
 #tv-info h2 { font-size: var(--row); color: var(--amber); }
 #tv-url { font-size: var(--big); font-weight: 700; overflow-wrap: anywhere; }
 #tv-info p { color: var(--dim); }
@@ -71,7 +106,7 @@ body[data-mode="search"] #search, body[data-mode="queue"] #side { opacity: 1; po
 li .title { line-height: 1.6; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 li .meta, #now-title, #next-title, #msg, #suggest { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { color: var(--dim); }
-#side li.sel { background: var(--red); }
+#side li.sel { background: var(--glass-red); }
 li.sel .meta, li.sel .num { color: #fff; }
 
 #bar { flex: none; height: var(--bar); display: flex; align-items: center; gap: 18px; padding: 0 16px; background: var(--panel); border-top: 2px solid var(--line); font-size: var(--small); }
@@ -80,13 +115,20 @@ li.sel .meta, li.sel .num { color: #fff; }
 #now-title, #next-title { min-width: 0; }
 .label, #keys { flex: none; color: var(--dim); }
 .badge { flex: none; font-size: var(--small); line-height: 1.6; color: #111; background: var(--amber); border-radius: 4px; padding: 0 8px; }
-.chip { flex: none; font-size: var(--row); }
+.chip { flex: none; display: inline-block; font-size: var(--row); }
 #key.on { color: var(--amber); }
+#power { flex: none; display: flex; align-items: center; gap: .4em; font: inherit; line-height: 1.5; color: var(--text); background: none; border: 2px solid var(--line); border-radius: 6px; padding: 0 .7em; cursor: pointer; }
+#power svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
+#power:hover { border-color: #fff; }
+#power.sure { background: var(--red); border-color: var(--red); }
 /* มีข้อความเมื่อไร ใช้ที่ของชื่อเพลงชั่วคราว จะได้อ่านได้ครบ */
 #msg { display: none; flex: 1; min-width: 0; font-size: var(--row); }
 #msg.notice, #msg.alert { display: block; }
 #msg.notice { color: var(--amber); }
 #msg.alert { color: #fff; background: var(--red); padding: 0 10px; border-radius: 4px; font-size: var(--small); }
 #msg.notice ~ #now-line, #msg.notice ~ #next-line, #msg.alert ~ #now-line, #msg.alert ~ #next-line, #msg.alert ~ #keys { display: none; }
+
+#count, #results li:not(.empty), #queue li:not(.empty) { cursor: pointer; }
+#results li:not(.empty):hover, #queue li:not(.empty):hover, #count:hover { outline: 2px solid #fff; outline-offset: -2px; border-radius: 6px; }
 
 #blocked { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px; background: var(--bg); font-size: var(--big); }

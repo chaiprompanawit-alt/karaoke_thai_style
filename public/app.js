@@ -2,11 +2,12 @@ import { alternates, introSeconds, isKaraoke, isSung, songQuery } from '../lib/r
 import * as Q from './queue.js';
 import { createCaster } from './cast.js';
 import { createKey, keyText } from './key.js';
+import { createTiming, recommend } from './recommend.js';
 import { loadApi, createPlayer, decideFailure, MAX_FAILED_SONGS } from './player.js';
 
 const STORE = 'karaoke.v1';
 const RETRY_MS = 30000;
-const QUEUE_MS = 8000; // ไม่กดอะไรนานเท่านี้ คิวปิดเอง
+const QUEUE_MS = 5000; // ไม่กดอะไรนานเท่านี้ คิวปิดเอง
 
 const $ = (id) => document.getElementById(id);
 const input = $('q');
@@ -18,6 +19,8 @@ let upcoming = null; // เพลงอัตโนมัติที่เต�
 let preparing = null; // { uid, promise }
 let prepareRetry = null;
 let stopped = false; // กด F7
+let home = 'wait'; // หน้า Home: wait = รอกดปุ่ม | starting = กดแล้ว กำลังหาเพลง | null = เริ่มเพลงแล้ว
+let homeWait = false; // กดปุ่มเล่นเพลงรอ ให้เพลงรอมาก่อนเพลงที่จองค้างไว้
 let halted = null; // 'offline' | 'fatal'
 let turn = 0; // เปลี่ยนทุกครั้งที่เริ่มเพลงหรือหยุด ใช้ทิ้งงานเก่าที่มาช้า
 let original = null; // สำเนาเพลงปัจจุบันก่อนใช้คลิปสำรอง
@@ -72,11 +75,15 @@ function el(tag, className, text) {
   return node;
 }
 
+function keepQueue() {
+  clearTimeout(queueTimer);
+  queueTimer = setTimeout(closeQueue, QUEUE_MS);
+}
 function setMode(next) {
   mode = next;
   document.body.dataset.mode = next;
   clearTimeout(queueTimer);
-  if (next === 'queue') queueTimer = setTimeout(closeQueue, QUEUE_MS);
+  if (next === 'queue') keepQueue();
   else queueSel = -1;
   renderQueue();
 }
@@ -92,6 +99,7 @@ function renderQueue() {
     const body = el('div', 'body');
     body.append(el('div', 'title', e.title), el('div', 'meta', `${e.channel} · ${clock(e.duration)}`));
     li.append(el('span', 'num', String(i + 1)), body);
+    li.addEventListener('click', () => clickQueue(i));
     return li;
   });
   if (!rows.length) rows.push(el('li', 'empty', 'ยังไม่มีเพลงจอง พิมพ์ชื่อเพลงแล้วกด Enter'));
@@ -99,9 +107,19 @@ function renderQueue() {
   $('queue').children[queueSel]?.scrollIntoView({ block: 'nearest' });
 }
 
+function renderHome() {
+  document.body.dataset.home = home || 'off';
+  $('home').hidden = !home;
+  const n = state.queue.length;
+  $('home-wait').disabled = home === 'starting';
+  $('home-wait').firstChild.textContent = home === 'starting' ? 'กำลังเปิดเพลง…' : 'เล่นเพลงรอ';
+  $('home-queue').hidden = !n || home === 'starting';
+  $('home-queue').firstChild.textContent = `ร้องต่อ ${n} เพลงที่จองไว้`;
+}
+
 function renderNow() {
   const cur = state.current;
-  $('now-title').textContent = cur ? cur.title : stopped ? 'หยุดอยู่ กด F5 หรือจองเพลงเพื่อเล่นต่อ' : halted ? 'รอเล่นต่อ' : 'กำลังหาเพลง…';
+  $('now-title').textContent = cur ? cur.title : home === 'wait' ? 'พร้อมร้องแล้ว' : stopped ? 'หยุดอยู่ กด F5 หรือจองเพลงเพื่อเล่นต่อ' : halted ? 'รอเล่นต่อ' : 'กำลังหาเพลง…';
   $('now-badge').hidden = !cur?.auto;
   const next = state.queue[0] || upcoming;
   $('next-title').textContent = next ? next.title : state.current ? 'กำลังเลือกให้…' : '—';
@@ -121,6 +139,7 @@ function renderResults() {
     rows = results.items.slice(0, 5).map((r, i) => {
       const li = el('li', i === resultSel ? 'sel' : '');
       li.append(el('div', 'title', r.title), el('div', 'meta', r.channel), el('div', 'meta', clock(r.duration)));
+      li.addEventListener('click', (e) => { resultSel = i; enterSong(e.shiftKey); });
       return li;
     });
   }
@@ -128,6 +147,7 @@ function renderResults() {
 }
 
 function render() {
+  renderHome();
   renderQueue();
   renderNow();
   renderMessage();
@@ -197,6 +217,7 @@ let booking = Promise.resolve(); // จองตามลำดับที่�
 function enterSong(next) {
   const q = input.value.trim();
   const shown = results?.q === q && results.items?.length ? { items: results.items, index: resultSel } : null;
+  if (shown && (state.current || halted)) flyToQueue($('results').children[resultSel]);
   const pending = shown ? null : searchSongs(q);
   pending?.catch(() => {});
   if (pending) notify(`กำลังค้น "${q}" เจอแล้วจะจองให้`);
@@ -215,20 +236,112 @@ function enterSong(next) {
 
 function book(entry, next) {
   state = next ? Q.insertNext(state, entry) : Q.add(state, entry);
-  const place = next ? 1 : state.queue.length;
+  const uid = state.seq;
   stopped = false;
   save();
   if (!state.current && !halted) {
     startNext();
-    notify(`จองแล้ว เล่นเลย · ${entry.title}`);
   } else {
     render();
+  }
+  if (state.current?.uid === uid) notify(`จองแล้ว เล่นเลย · ${entry.title}`);
+  else {
+    const place = state.queue.findIndex((e) => e.uid === uid) + 1;
     notify(`จองแล้ว คิวที่ ${place}${state.current?.auto ? ' · กด F5 เพื่อร้องเลย' : ''} · ${entry.title}`);
   }
 }
 
+// การ์ดที่เลือกย่อตัววิ่งโค้งลงไปที่ตัวเลขคิวในแถบล่าง
+function flyToQueue(card) {
+  if (!card) return;
+  const from = card.getBoundingClientRect();
+  const chip = $('count');
+  const to = chip.getBoundingClientRect();
+  const ghost = card.cloneNode(true);
+  ghost.classList.add('ghost');
+  Object.assign(ghost.style, { left: `${from.left}px`, top: `${from.top}px`, width: `${from.width}px`, height: `${from.height}px` });
+  document.body.append(ghost);
+  const dx = to.left + to.width / 2 - (from.left + from.width / 2);
+  const dy = to.top + to.height / 2 - (from.top + from.height / 2);
+  const steps = 24;
+  const frames = Array.from({ length: steps + 1 }, (_, i) => {
+    const t = i / steps;
+    const lift = Math.sin(Math.PI * t) * innerHeight * 0.12;
+    return {
+      transform: `translate(${dx * t}px, ${dy * t * t - lift}px) scale(${1 - 0.85 * t})`,
+      opacity: t < 0.85 ? 1 : 1 - (t - 0.85) * 4,
+    };
+  });
+  const land = () => {
+    ghost.remove();
+    chip.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.5)', color: '#ffc857' }, { transform: 'scale(1)' }], { duration: 400, easing: 'ease-out' });
+  };
+  ghost.animate(frames, { duration: 850, easing: 'ease-in-out' }).finished.then(land, land);
+}
+
+// ---------- เพลงแนะนำช่วงกลางเพลง ----------
+const timing = createTiming();
+let recs = { uid: null, cards: [], loading: false, retryAt: 0 };
+let recsOn = false;
+
+function renderRecs() {
+  $('rec-list').replaceChildren(...recs.cards.map((card, i) => {
+    const li = el('li', card.booked ? 'booked' : '');
+    const img = el('img');
+    img.src = `https://i.ytimg.com/vi/${card.id}/mqdefault.jpg`;
+    img.alt = '';
+    img.onerror = () => { img.style.visibility = 'hidden'; };
+    const body = el('div', 'body');
+    body.append(el('div', 'title', songQuery(card.title) || card.title), el('div', 'meta', card.booked ? 'จองแล้ว' : `${clock(card.duration)} · ${card.channel}`));
+    li.append(el('b', 'num', `F${i + 1}`), img, body);
+    li.addEventListener('click', () => bookRec(i));
+    return li;
+  }));
+}
+
+async function loadRecs(cur) {
+  const mine = recs;
+  mine.loading = true;
+  try {
+    const { results: list } = await api(`/api/mix?id=${cur.id}`);
+    const avoid = [cur, ...state.history, ...state.queue, ...(upcoming ? [upcoming] : [])];
+    mine.cards = await recommend(list, avoid, searchSongs, seeds.artists);
+  } catch { /* ไม่มีเพลงแนะนำ เพลงยังเล่นต่อได้ */ }
+  mine.loading = false;
+  mine.retryAt = Date.now() + RETRY_MS;
+  if (recs === mine) renderRecs();
+}
+
+function tickRecs() {
+  const cur = state.current;
+  if (recs.uid !== (cur?.uid ?? null)) {
+    recs = { uid: cur?.uid ?? null, cards: [], loading: false, retryAt: 0 };
+    timing.reset();
+  }
+  const raw = player?.raw;
+  let now = { fetch: false, show: false };
+  // ตอนเปลี่ยนคลิป เครื่องเล่นยังบอกเวลาของคลิปเก่าอยู่ครู่หนึ่ง
+  if (cur && raw?.getVideoData?.()?.video_id === cur.id) {
+    now = timing.tick({ time: raw.getCurrentTime(), duration: raw.getDuration(), ready: recs.cards.length > 0 });
+  }
+  if (now.fetch && !recs.cards.length && !recs.loading && Date.now() >= recs.retryAt) loadRecs(cur);
+  recsOn = now.show;
+  document.body.dataset.recs = recsOn ? 'on' : 'off';
+}
+
+function bookRec(i) {
+  const card = recs.cards[i];
+  if (!recsOn || mode === 'search' || !card || card.booked || recs.uid !== state.current?.uid) return;
+  flyToQueue($('rec-list').children[i]);
+  const { booked, ...entry } = card;
+  card.booked = true;
+  renderRecs();
+  book(entry, false);
+}
+
 // ---------- เล่น ----------
 function playCurrent() {
+  home = null;
   key.reset(); // คีย์ที่ปรับไว้เป็นของเพลงก่อน
   original = state.current;
   retried = false;
@@ -240,11 +353,16 @@ function playCurrent() {
   prepareUpcoming();
 }
 
-async function startNext() {
+async function startNext(waitSong = false) {
+  if (home) { // เครื่องเล่นยังโหลดไม่เสร็จก็จำไว้ แล้วเริ่มให้ตอนพร้อม
+    home = 'starting';
+    homeWait = waitSong;
+    render();
+  }
   if (!player || halted === 'fatal') return;
   const mine = ++turn;
   stopped = false;
-  if (state.queue.length) {
+  if (state.queue.length && !waitSong) {
     state = Q.advance(state);
     return playCurrent();
   }
@@ -265,11 +383,11 @@ async function startNext() {
     save();
     render();
     setAlert('auto', 'ยังหาเพลงมาเปิดต่อไม่ได้ เช็กอินเทอร์เน็ตหรืออัปเดต yt-dlp (ลองใหม่ใน 30 วินาที)');
-    prepareRetry = setTimeout(startNext, RETRY_MS);
+    prepareRetry = setTimeout(() => startNext(waitSong), RETRY_MS);
     return;
   }
   setAlert('auto', null);
-  state = Q.advance(state, entry);
+  state = Q.playAuto(state, entry);
   playCurrent();
 }
 
@@ -322,6 +440,7 @@ function prepareUpcoming() {
 function stop() {
   turn += 1;
   stopped = true;
+  if (home) home = 'wait';
   clearTimeout(prepareRetry);
   player?.stop();
   state = { ...state, current: null };
@@ -446,6 +565,25 @@ function moveQueue(delta) {
   setMode('queue');
 }
 
+function playQueued() {
+  if (!player || halted === 'fatal' || !state.queue[queueSel]) return;
+  turn += 1;
+  stopped = false;
+  halted = null;
+  setAlert('offline', null);
+  state = Q.playNow(state, queueSel);
+  closeQueue();
+  playCurrent();
+}
+
+// คลิกแรกเลือก คลิกซ้ำที่เพลงเดิมจึงเล่น กันมือลั่นไปตัดเพลงที่กำลังร้อง
+function clickQueue(i) {
+  if (mode !== 'queue') return;
+  if (i === queueSel) return playQueued();
+  queueSel = i;
+  setMode('queue');
+}
+
 function onKey(e) {
   if (e.isComposing || e.keyCode === 229) return;
   if (e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
@@ -464,6 +602,8 @@ function onKey(e) {
     if (once() && state.current) player?.restart();
   } else if (e.key === 'F8') {
     if (once()) caster.toggle();
+  } else if (/^F[123]$/.test(e.key)) {
+    if (once()) bookRec(Number(e.key[1]) - 1);
   } else if (e.key === 'Escape') {
     e.preventDefault();
     if (mode === 'queue') closeQueue(); else clearInput();
@@ -482,15 +622,8 @@ function onKey(e) {
   } else if (e.key === 'Enter') {
     if (!once()) return;
     if (mode === 'search') enterSong(e.shiftKey);
-    else if (inQueue && !e.shiftKey && player && halted !== 'fatal') {
-      turn += 1;
-      stopped = false;
-      halted = null;
-      setAlert('offline', null);
-      state = Q.playNow(state, queueSel);
-      closeQueue();
-      playCurrent();
-    }
+    else if (inQueue && !e.shiftKey) playQueued();
+    else if (mode === 'none' && home === 'wait') startNext(true);
   } else if (e.key === 'Delete' && inQueue) {
     e.preventDefault();
     state = Q.remove(state, queueSel);
@@ -499,6 +632,26 @@ function onKey(e) {
     render();
     prepareUpcoming();
   }
+}
+
+// ---------- ปิดโปรแกรม ----------
+let sureTimer = null;
+function setSure(on) {
+  clearTimeout(sureTimer);
+  $('power').className = on ? 'sure' : '';
+  $('power').lastChild.textContent = on ? 'กดอีกครั้งเพื่อปิด' : 'ปิด';
+  if (on) sureTimer = setTimeout(() => setSure(false), 4000);
+}
+async function powerOff() {
+  // มีเพลงเล่นอยู่ต้องกดสองครั้ง กันมือลั่นกลางเพลง
+  if (state.current && !$('power').className) return setSure(true);
+  setSure(false);
+  player?.stop();
+  save();
+  await fetch('/api/quit', { method: 'POST' }).catch(() => {});
+  $('blocked').hidden = false;
+  $('blocked').textContent = 'ปิดคาราโอเกะแล้ว ปิดหน้าต่างนี้ได้เลย';
+  window.close();
 }
 
 // ---------- เริ่มโปรแกรม ----------
@@ -511,7 +664,13 @@ async function boot() {
   addEventListener('message', (e) => { // กด Ctrl+↑ ↓ ส่งมาจากส่วนเสริม
     if (e.source === window && e.data?.karaoke === 'key-step' && state.current) key.step(e.data.step > 0 ? 1 : -1);
   });
-  $('side').addEventListener('mousemove', () => { if (mode === 'queue') setMode('queue'); });
+  // ต่อเวลาอย่างเดียว ห้ามวาดคิวใหม่ ไม่งั้นแถวที่กำลังคลิกจะหายไปก่อนปล่อยเมาส์
+  $('side').addEventListener('mousemove', () => { if (mode === 'queue') keepQueue(); });
+  $('count').addEventListener('click', () => (mode === 'queue' ? closeQueue() : setMode('queue')));
+  $('home-wait').addEventListener('click', () => startNext(true));
+  $('home-queue').addEventListener('click', () => startNext());
+  $('power').addEventListener('click', powerOff);
+  new EventSource('/api/alive'); // สายนี้ขาดเมื่อไร เซิร์ฟเวอร์รู้ว่าหน้าต่างปิดแล้วและดับตาม
   $('tv-toggle').addEventListener('click', () => caster.toggle());
   // คลิกวิดีโอแล้วคีย์บอร์ดจะเข้าไปใน iframe ดึงกลับหลังคลิกทำงานเสร็จ (ปุ่มข้ามโฆษณายังกดได้)
   window.addEventListener('blur', () => setTimeout(() => {
@@ -520,6 +679,10 @@ async function boot() {
   window.addEventListener('mouseup', () => setTimeout(() => input.focus(), 0));
   window.addEventListener('focus', () => input.focus());
   window.addEventListener('online', retryOnline);
+
+  // เพลงที่จองและยังร้องไม่จบกลับไปอยู่หัวคิว ส่วนเพลงอัตโนมัติข้ามไปเลย
+  const cut = state.current && !state.current.auto ? [state.current] : [];
+  state = { ...state, current: null, queue: [...cut, ...state.queue] };
 
   setMode('none');
   renderKey(0);
@@ -530,22 +693,22 @@ async function boot() {
     if (!h.ytdlp) setAlert('ytdlp', 'ไม่พบ yt-dlp หรือใช้งานไม่ได้ ติดตั้งหรืออัปเดต yt-dlp แล้วเปิดใหม่ (ค้นเพลงไม่ได้ เพลงในคิวยังเล่นได้)');
   }).catch(() => {});
 
-  // หาเพลงแรกไปพร้อมกับโหลดเครื่องเล่น เพลงจะขึ้นเร็วขึ้น
-  const resume = state.current && !state.current.auto;
-  if (!resume && !state.queue.length) preparing = { uid: null, promise: pickAutoSong(state.history[0]) };
+  // หาเพลงรอไว้ตั้งแต่อยู่หน้า Home กดปุ่มแล้วเพลงจะขึ้นเร็ว ถ้าหาไม่ได้ค่อยหาใหม่ตอนกด
+  const job = { uid: null, promise: pickAutoSong(state.history[0]) };
+  preparing = job;
+  job.promise.then((entry) => { if (!entry && preparing === job) preparing = null; });
 
   const YT = await loadApi(() => setAlert('offline', 'ต่อ YouTube ไม่ได้ เช็กอินเทอร์เน็ต (ลองใหม่ทุก 30 วินาที)'));
   setAlert('offline', null);
   player = await createPlayer(YT, 'player', {
-    onEnded: startNext,
+    onEnded: () => startNext(),
     onError: handleProblem,
     onStall: () => handleProblem('stall'),
     onPlaying,
   });
 
-  // เปิดใหม่: เพลงที่จองและยังร้องไม่จบให้เริ่มใหม่ ส่วนเพลงอัตโนมัติข้ามไปเลย
-  if (state.current && !state.current.auto) { turn += 1; playCurrent(); }
-  else { state = { ...state, current: null }; startNext(); }
+  setInterval(tickRecs, 1000);
+  if (home === 'starting') startNext(homeWait);
 }
 
 window.karaoke = {
@@ -556,6 +719,7 @@ window.karaoke = {
   get caster() { return caster; },
   get key() { return key; },
   get mode() { return mode; },
+  get recs() { return { ...recs, on: recsOn }; },
   handleProblem,
 };
 

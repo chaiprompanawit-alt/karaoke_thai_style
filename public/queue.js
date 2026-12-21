@@ -51,13 +51,16 @@ export function playNow(state, index) {
   return entry ? start(remove(state, index), entry) : state;
 }
 
+// เปิดเพลงที่ระบบเลือก โดยไม่แตะเพลงที่จองไว้
+export function playAuto(state, autoEntry) {
+  const [e, seq] = stamp(state, autoEntry);
+  return start({ ...state, seq }, e);
+}
+
 // จบเพลงหรือข้าม: เพลงที่จองมาก่อน ไม่มีก็ใช้เพลงที่ระบบเตรียมไว้
 export function advance(state, autoEntry = null) {
   if (state.queue.length) return playNow(state, 0);
-  if (autoEntry) {
-    const [e, seq] = stamp(state, autoEntry);
-    return start({ ...state, seq }, e);
-  }
+  if (autoEntry) return playAuto(state, autoEntry);
   return { ...state, current: null };
 }
 

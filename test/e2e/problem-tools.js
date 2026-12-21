@@ -13,6 +13,7 @@ export const problemTools = (app) => ({
     await app.wait('โหลดใหม่', '!window.__old && !!window.karaoke');
     await app.eval(`window.__log = []; window.__msg = []; { const w = console.warn; console.warn = (...a) => { __log.push(a.join(' ')); w(...a); }; }
       new MutationObserver(() => __msg.push(document.getElementById('msg').textContent)).observe(document.getElementById('msg'), { childList: true })`);
+    await app.leaveHome();
   },
   seen: () => app.eval('window.__msg.join(" / ")'),
   log: () => app.eval('window.__log'),

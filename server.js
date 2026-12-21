@@ -11,12 +11,14 @@ const cast = createCast({ port: TV_PORT, publicDir: new URL('public/', root) });
 // เสิร์ฟเฉพาะไฟล์ในรายการนี้ จึงไม่มีทางอ่านไฟล์อื่นในเครื่อง
 const FILES = {
   '/': ['public/index.html', 'text/html'],
+  '/home.jpg': ['public/home.jpg', 'image/jpeg'],
   '/style.css': ['public/style.css', 'text/css'],
   '/app.js': ['public/app.js', 'text/javascript'],
   '/player.js': ['public/player.js', 'text/javascript'],
   '/cast.js': ['public/cast.js', 'text/javascript'],
   '/key.js': ['public/key.js', 'text/javascript'],
   '/key-worklet.js': ['extension/key-worklet.js', 'text/javascript'],
+  '/recommend.js': ['public/recommend.js', 'text/javascript'],
   '/queue.js': ['public/queue.js', 'text/javascript'],
   '/lib/rank.js': ['lib/rank.js', 'text/javascript'],
   '/seeds.json': ['data/seeds.json', 'application/json'],
@@ -33,16 +35,33 @@ function send(res, status, type, body) {
 }
 const json = (res, status, data) => send(res, status, 'application/json', JSON.stringify(data));
 
+// หน้าต่างโปรแกรมปิดแล้วเซิร์ฟเวอร์ดับตาม รอครู่หนึ่งเผื่อเป็นแค่โหลดหน้าใหม่หรือเปิดกลับมาทันที
+const LEAVE_MS = 4000;
+let leaving = null;
+let windows = 0;
+// หน้าโปรแกรมต่อสายค้างไว้ตลอด สายขาด = หน้าต่างปิด (รวมถึงเบราว์เซอร์ถูกปิดกะทันหัน)
+function holdOpen(res) {
+  windows += 1;
+  res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-store' });
+  res.write(':\n\n');
+  res.on('close', () => {
+    windows -= 1;
+    clearTimeout(leaving);
+    if (!windows) leaving = setTimeout(() => process.exit(0), LEAVE_MS);
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   try {
     // กันเว็บอื่นยิงเข้ามาผ่านชื่อโดเมนที่ชี้กลับมาเครื่องนี้
     if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || '')) return json(res, 403, { error: 'forbidden' });
+    clearTimeout(leaving);
     const url = new URL(req.url, 'http://localhost');
     const site = req.headers['sec-fetch-site'];
     if (url.pathname.startsWith('/api/') && site && site !== 'same-origin' && site !== 'none') return json(res, 403, { error: 'forbidden' });
     if (req.method === 'POST' && sameOrigin(req)) {
       if (url.pathname === '/api/cast/signal') return json(res, cast.signal(await readJson(req)) ? 200 : 404, {});
-      // ตัวติดตั้งใช้ปิดเซิร์ฟเวอร์ก่อนลงทับหรือถอนการติดตั้ง
+      // ปุ่มปิดโปรแกรม และตัวติดตั้งก่อนลงทับหรือถอนการติดตั้ง
       if (url.pathname === '/api/quit') {
         res.on('finish', () => process.exit(0));
         return json(res, 200, {});
@@ -54,6 +73,8 @@ const server = http.createServer(async (req, res) => {
     switch (url.pathname) {
       case '/api/health':
         return json(res, 200, url.searchParams.has('quick') ? { app: 'karaoke' } : { app: 'karaoke', ytdlp: await health() });
+      case '/api/alive':
+        return holdOpen(res);
       case '/api/cast/events':
         return cast.open(res);
       case '/api/search':

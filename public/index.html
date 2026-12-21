@@ -9,19 +9,33 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <main id="stage"><div id="player"></div></main>
+  <main id="stage">
+    <div id="player"></div>
+    <section id="home">
+      <div id="home-box">
+        <h1>คาราโอเกะ</h1>
+        <p>อยากร้องเพลงไหน พิมพ์ชื่อเพลงได้เลย</p>
+        <button id="home-wait" type="button" tabindex="-1"><span></span><kbd>Enter</kbd></button>
+        <button id="home-queue" type="button" tabindex="-1" hidden><span></span><kbd>F5</kbd></button>
+      </div>
+    </section>
+  </main>
   <section id="search" class="over">
     <label id="box"><span>พิมพ์ชื่อเพลง:</span>
       <input id="q" type="text" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" autofocus>
     </label>
     <div id="suggest"></div>
     <ol id="results"></ol>
-    <p class="hint">← → เลือก · Enter จอง · Shift+Enter เพลงถัดไป · ↑ ↓ ดูคิว · Esc ปิด</p>
+    <p class="hint">← → เลือก · Enter หรือคลิก จอง · Shift+Enter เพลงถัดไป · ↑ ↓ ดูคิว · Esc ปิด</p>
+  </section>
+  <section id="recs" class="over">
+    <h2>ร้องเพลงไหนต่อดี <span>กด F1–F3 หรือคลิกเพื่อจอง</span></h2>
+    <ol id="rec-list"></ol>
   </section>
   <aside id="side" class="over">
     <h1 id="queue-title">คิวเพลง</h1>
     <ol id="queue"></ol>
-    <p class="hint">↑ ↓ เลือก · Enter เล่นเลย · Delete ลบ<br>Shift+↑ ↓ ย้ายลำดับ · Esc ปิด</p>
+    <p class="hint">↑ ↓ เลือก · Enter หรือคลิกซ้ำ เล่นเลย · Delete ลบ<br>Shift+↑ ↓ ย้ายลำดับ · Esc ปิด</p>
     <p class="hint">F5 ข้าม · F6 พัก · F7 หยุด · Home เริ่มใหม่</p>
     <button id="tv-toggle" type="button" role="switch" aria-checked="false" tabindex="-1"><span>แชร์ขึ้นทีวี (F8)</span><i></i><b id="tv-state">ปิด</b></button>
   </aside>
@@ -33,6 +47,7 @@
     <span id="count" class="chip"></span>
     <span id="key" class="chip"></span>
     <span id="keys">พิมพ์หาเพลง · ↑ ↓ คิว · Ctrl+↑ ↓ คีย์</span>
+    <button id="power" type="button" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/></svg><span>ปิด</span></button>
   </footer>
   <div id="blocked" hidden></div>
   <script type="module" src="/app.js"></script>
