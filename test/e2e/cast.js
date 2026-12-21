@@ -71,15 +71,15 @@ try {
     assert.equal(await app.eval('window.karaoke.caster.stream.getAudioTracks()[0].getSettings().suppressLocalAudioPlayback'), true);
   });
   await check('พิมพ์เพลงที่คอมพิวเตอร์ แถบผลค้นหาขึ้นบนทีวี', async () => {
-    // แถบสีแดงของแถวที่เลือกต้องโผล่ในภาพที่ทีวีได้รับ
-    const red = () => tv.eval("(() => { const v = document.getElementById('screen'); const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; const x = c.getContext('2d'); x.drawImage(v, 0, 0); const y0 = Math.round(c.height * 0.6); const d = x.getImageData(0, y0, c.width, c.height - y0).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 170 && d[i + 1] < 50 && d[i + 2] < 90) n++; return n / (d.length / 4); })()");
-    const before = await red();
     await app.type('ทะเลใจ');
-    await app.wait('ผลค้น', "document.querySelector('#results li.sel')", 15000);
+    await app.wait('ผลค้น', "!!document.querySelector('#results li.sel')", 15000);
     await sleep(1500);
-    const after = await red();
     await tv.shot('tv-typing.png');
-    assert.ok(after > before + 0.03, `${before} -> ${after}`);
+    // ดูเฉพาะตำแหน่งของแถวที่เลือก วิดีโอที่มีสีแดงอยู่แล้วจะได้ไม่ทำให้ผลเพี้ยน
+    const row = await app.eval("(() => { const r = document.querySelector('#results li.sel').getBoundingClientRect(); return { x: r.x / innerWidth, y: r.y / innerHeight, w: r.width / innerWidth, h: r.height / innerHeight }; })()");
+    const red = await tv.eval(`(() => { const r = ${JSON.stringify(row)}; const v = document.getElementById('screen'); const c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight; const x = c.getContext('2d'); x.drawImage(v, 0, 0);
+      const d = x.getImageData(Math.round(r.x * c.width), Math.round(r.y * c.height), Math.round(r.w * c.width), Math.round(r.h * c.height)).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] > 170 && d[i + 1] < 50 && d[i + 2] < 90) n++; return n / (d.length / 4); })()`);
+    assert.ok(red > 0.6, `แถวที่เลือกเป็นสีแดง ${red}`);
     await app.key('Escape');
   });
   await check('รีเฟรชหน้าทีวีแล้วภาพกลับมาเอง', async () => {
