@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0d0f14">
+  <title>คาราโอเกะ</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/remote.css">
+</head>
+<body data-tab="find">
+  <form id="gate" hidden>
+    <h1>คาราโอเกะ</h1>
+    <label for="pin">ใส่รหัส 4 ตัวที่ขึ้นบนจอทีวี</label>
+    <input id="pin" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+    <p id="gate-msg" role="alert"></p>
+    <button type="submit">เข้าใช้งาน</button>
+  </form>
+
+  <p id="lost" role="status" hidden></p>
+
+  <main>
+    <section id="find">
+      <form id="search" role="search">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input id="q" type="search" enterkeyhint="search" maxlength="100" placeholder="ชื่อเพลง หรือชื่อศิลปิน" aria-label="ค้นหาเพลง" autocomplete="off" autocorrect="off" spellcheck="false">
+      </form>
+      <label id="who">คนร้อง <input id="singer" type="text" maxlength="20" placeholder="ใส่ชื่อก็ได้ ไม่ใส่ก็ได้" autocomplete="off"></label>
+      <div id="hints"></div>
+      <h2 id="list-title" hidden></h2>
+      <ol id="songs"></ol>
+      <div id="blank"><p></p></div>
+    </section>
+
+    <section id="queue">
+      <h2 id="queue-title"></h2>
+      <ol id="queue-list"></ol>
+    </section>
+
+    <section id="control">
+      <div id="now"><img id="now-img" alt=""><p id="now-state"></p><h2 id="now-title"></h2><p id="now-meta"></p></div>
+      <div id="transport">
+        <button id="restart" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.6-5.9M4 4v4.5h4.5"/></svg>เริ่มใหม่</button>
+        <button id="pause" class="main" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg><span></span></button>
+        <button id="skip" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l10 7-10 7zM19 5v14"/></svg>ข้ามเพลง</button>
+      </div>
+      <label class="line" for="volume"><span>เสียงเพลง</span><input id="volume" type="range" min="0" max="100" step="5"><b id="volume-text"></b></label>
+      <div id="key-line" class="line"><span>คีย์</span><button id="key-down" type="button" aria-label="ลดคีย์">−</button><b id="key-text"></b><button id="key-up" type="button" aria-label="เพิ่มคีย์">+</button></div>
+      <button id="cheer" type="button">เชียร์ให้คนร้อง</button>
+      <button id="score" class="line" type="button" role="switch"><span>คะแนนท้ายเพลง</span><i></i></button>
+      <button id="stop" class="line" type="button">หยุดเพลงทั้งหมด</button>
+    </section>
+  </main>
+
+  <div id="toast" role="status"></div>
+  <footer>
+    <div id="mini"><p id="mini-title"></p><button id="mini-pause" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path/></svg></button></div>
+    <nav>
+      <button type="button" data-go="find"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>หาเพลง</button>
+      <button type="button" data-go="queue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span>คิว</span></button>
+      <button type="button" data-go="control"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/></svg>คุมทีวี</button>
+    </nav>
+  </footer>
+  <script type="module" src="/remote.js"></script>
+</body>
+</html>

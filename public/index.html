@@ -14,16 +14,24 @@
     <section id="home">
       <div id="home-box">
         <h1>คาราโอเกะ</h1>
-        <p>อยากร้องเพลงไหน พิมพ์ชื่อเพลงได้เลย</p>
-        <button id="home-wait" type="button" tabindex="-1"><span></span><kbd>Enter</kbd></button>
-        <button id="home-queue" type="button" tabindex="-1" hidden><span></span><kbd>F5</kbd></button>
+        <p class="pc">อยากร้องเพลงไหน พิมพ์ชื่อเพลงได้เลย</p>
+        <div id="join" class="tv-only">
+          <div class="qr"></div>
+          <div>
+            <p class="lead">สแกนด้วยมือถือ<br>แล้วเลือกเพลงได้เลย</p>
+            <p>มือถือต้องใช้ Wi-Fi เดียวกับทีวี<br>หรือเปิดเว็บ <b class="qr-url"></b><br>แล้วใส่รหัส <b class="qr-pin"></b></p>
+          </div>
+        </div>
+        <p id="no-net" class="tv-only">ทีวียังไม่ได้ต่อ Wi-Fi ต่อเน็ตแล้วคิวอาร์จะขึ้นตรงนี้</p>
+        <button id="home-wait" type="button" tabindex="-1"><span></span><kbd class="pc">Enter</kbd><kbd class="tv-only">OK</kbd></button>
+        <button id="home-queue" type="button" tabindex="-1" hidden><span></span><kbd class="pc">F5</kbd><kbd class="tv-only">OK</kbd></button>
       </div>
     </section>
     <section id="score" hidden>
       <p id="score-who"></p>
       <div id="score-num"></div>
       <p id="score-remark"></p>
-      <p class="hint" id="score-hint">คะแนนสุ่ม ไว้ขำๆ · F5 ไปเพลงต่อไป</p>
+      <p class="hint" id="score-hint">คะแนนสุ่ม ไว้ขำๆ · <span class="pc">F5</span><span class="tv-only">กด OK</span> ไปเพลงต่อไป</p>
     </section>
   </main>
   <aside id="up-next"><p id="up-label"></p><div id="up-title"></div></aside>
@@ -36,17 +44,20 @@
     <p class="hint">← → เลือก · Enter หรือคลิก จอง · Shift+Enter เพลงถัดไป · ต่อท้าย /ชื่อ หรือ @ชื่อ บอกว่าใครร้อง · ↑ ↓ ดูคิว · Esc ปิด</p>
   </section>
   <section id="recs" class="over">
-    <h2>ร้องเพลงไหนต่อดี <span>กด F1–F3 หรือคลิกเพื่อจอง</span></h2>
+    <h2>ร้องเพลงไหนต่อดี <span class="pc">กด F1–F3 หรือคลิกเพื่อจอง</span><span class="tv-only">จองได้จากมือถือ</span></h2>
     <ol id="rec-list"></ol>
   </section>
   <aside id="side" class="over">
     <h1 id="queue-title">คิวเพลง</h1>
     <ol id="queue"></ol>
-    <p class="hint">↑ ↓ เลือก · Enter หรือคลิกซ้ำ เล่นเลย · Delete ลบ<br>Shift+↑ ↓ ย้ายลำดับ · Esc ปิด</p>
-    <p class="hint">F5 ข้าม · F6 พัก · F7 หยุด · Home เริ่มใหม่</p>
+    <p class="hint tv-only">▲ ▼ เลือก · OK เล่นเลย<br>ลบหรือย้ายลำดับได้จากมือถือ</p>
+    <p class="hint pc">↑ ↓ เลือก · Enter หรือคลิกซ้ำ เล่นเลย · Delete ลบ<br>Shift+↑ ↓ ย้ายลำดับ · Esc ปิด</p>
+    <p class="hint pc">F5 ข้าม · F6 พัก · F7 หยุด · Home เริ่มใหม่</p>
     <button id="score-toggle" class="toggle" type="button" role="switch" tabindex="-1"><span>คะแนนท้ายเพลง</span><i></i><b></b></button>
     <button id="tv-toggle" class="toggle" type="button" role="switch" aria-checked="false" tabindex="-1"><span>แชร์ขึ้นทีวี (F8)</span><i></i><b id="tv-state">ปิด</b></button>
   </aside>
+  <aside id="qr-corner" class="tv-only"><div class="qr"></div><p>สแกนเลือกเพลง</p></aside>
+  <section id="qr-big" class="tv-only"><div class="qr"></div><p class="lead">สแกนด้วยมือถือเพื่อเลือกเพลง</p><p>หรือเปิดเว็บ <b class="qr-url"></b> แล้วใส่รหัส <b class="qr-pin"></b></p></section>
   <div id="tv-info" hidden><h2 id="tv-title"></h2><div id="tv-url"></div><p id="tv-help"></p></div>
   <footer id="bar">
     <div id="msg" role="status"></div>
@@ -54,6 +65,7 @@
     <div id="next-line"><span class="label">ต่อไป</span><span id="next-badge" class="badge" hidden>อัตโนมัติ</span><span id="next-title"></span></div>
     <span id="count" class="chip"></span>
     <span id="key" class="chip"></span>
+    <span id="tv-keys" class="tv-only">เลือกเพลงที่ <b class="qr-url"></b> รหัส <b class="qr-pin"></b> · ◀ คิวอาร์ · ▶ ข้าม</span>
     <span id="keys">พิมพ์หาเพลง · ↑ ↓ คิว · Ctrl+↑ ↓ คีย์</span>
     <button id="cheer" type="button" tabindex="-1">เชียร์ <kbd>F9</kbd></button>
     <button id="power" type="button" tabindex="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/></svg><span>ปิด</span></button>

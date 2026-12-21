@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- http ธรรมดาใช้ได้เฉพาะหน้าของแอปในเครื่องตัวเอง -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true"><domain includeSubdomains="false">localhost</domain></domain-config>
+</network-security-config>

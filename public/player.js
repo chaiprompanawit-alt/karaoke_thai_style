@@ -59,7 +59,7 @@ export function loadApi(onFail, retryMs = 30000) {
   });
 }
 
-export function createPlayer(YT, elementId, { onEnded, onError, onPlaying, onStall, onState }) {
+export function createPlayer(YT, elementId, { onEnded, onError, onPlaying, onStall, onState, controls = 1 }) {
   return new Promise((resolve) => {
     let wanted = null; // id ที่สั่งเล่นล่าสุด
     let from = 0; // วินาทีที่เริ่มเล่น (ข้ามอินโทรของค่าย)
@@ -69,7 +69,7 @@ export function createPlayer(YT, elementId, { onEnded, onError, onPlaying, onSta
     const player = new YT.Player(elementId, {
       width: '100%',
       height: '100%',
-      playerVars: { autoplay: 1, disablekb: 1, rel: 0, playsinline: 1, origin: location.origin },
+      playerVars: { autoplay: 1, controls, disablekb: 1, rel: 0, playsinline: 1, origin: location.origin },
       events: {
         onReady: () => resolve(api),
         onError: (e) => { if (wanted) onError(Number(e.data)); },

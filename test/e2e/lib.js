@@ -29,7 +29,7 @@ export function stopServer(port) {
   if (pid) process.kill(pid);
 }
 
-export async function connect(wsUrl) {
+export async function connect(wsUrl, onEvent) {
   const ws = new WebSocket(wsUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0;
@@ -37,7 +37,7 @@ export async function connect(wsUrl) {
   ws.onmessage = (m) => {
     const msg = JSON.parse(m.data);
     const w = waiting.get(msg.id);
-    if (!w) return;
+    if (!w) return onEvent?.(msg);
     waiting.delete(msg.id);
     msg.error ? w.rej(new Error(msg.error.message)) : w.res(msg.result);
   };

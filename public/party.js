@@ -34,7 +34,7 @@ export function cheer() {
 }
 
 const COLORS = ['#c8102e', '#ffc857', '#f2f3f5', '#2f9e8f', '#f08a3c'];
-export function confetti(count = 70) {
+export function confetti(count = document.documentElement.classList.contains('tv') ? 36 : 70) {
   if (document.querySelectorAll('.bit').length > 200) return; // กดรัวแล้ววิดีโอต้องไม่กระตุก
   for (let i = 0; i < count; i++) {
     const bit = document.createElement('i');

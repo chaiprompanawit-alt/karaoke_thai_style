@@ -1,0 +1,60 @@
+import groovy.json.JsonSlurper
+
+plugins { id 'com.android.application' }
+
+def root = rootProject.projectDir.parentFile
+def appVersion = new JsonSlurper().parse(new File(root, 'package.json')).version
+def (major, minor, patch) = appVersion.tokenize('.')*.toInteger()
+
+// กุญแจเซ็นอยู่นอก repo ถ้าหายไป ทีวีจะลงทับรุ่นเก่าไม่ได้ ต้องถอนก่อน (ดู android/build.sh)
+def keyFile = System.getenv('KARAOKE_KEYSTORE')
+
+android {
+    namespace 'app.karaoke.tv'
+    compileSdk 36
+    buildToolsVersion '36.0.0'
+    defaultConfig {
+        applicationId 'app.karaoke.tv'
+        minSdk 24
+        targetSdk 36
+        versionCode major * 10000 + minor * 100 + patch
+        versionName appVersion
+    }
+    signingConfigs {
+        if (keyFile) release {
+            storeFile file(keyFile)
+            storePassword System.getenv('KARAOKE_KEYSTORE_PASS')
+            keyAlias 'karaoke'
+            keyPassword System.getenv('KARAOKE_KEYSTORE_PASS')
+        }
+    }
+    buildTypes { release { if (keyFile) signingConfig signingConfigs.release } }
+    buildFeatures { buildConfig true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_11; targetCompatibility JavaVersion.VERSION_11 }
+}
+
+// หน้าเว็บใช้ชุดเดียวกับรุ่นคอมพิวเตอร์ ก๊อปเข้าแอปตอนสร้าง
+abstract class CopyWeb extends DefaultTask {
+    @InputFiles abstract ConfigurableFileCollection getPages()
+    @InputFile abstract RegularFileProperty getRank()
+    @InputFile abstract RegularFileProperty getSeeds()
+    @InputFile abstract RegularFileProperty getWorklet()
+    @OutputDirectory abstract DirectoryProperty getOut()
+    @Inject abstract FileSystemOperations getFs()
+    @TaskAction void run() {
+        fs.sync {
+            into out
+            into('www') { from pages; from seeds; from worklet }
+            into('www/lib') { from rank }
+        }
+    }
+}
+def copyWeb = tasks.register('copyWeb', CopyWeb) {
+    pages.from(fileTree(new File(root, 'public')) { exclude 'tv.html', 'tv.js' })
+    rank = new File(root, 'lib/rank.js')
+    seeds = new File(root, 'data/seeds.json')
+    worklet = new File(root, 'extension/key-worklet.js')
+}
+androidComponents.onVariants(androidComponents.selector().all()) { it.sources.assets.addGeneratedSourceDirectory(copyWeb) { t -> t.out } }
+
+dependencies { implementation 'androidx.webkit:webkit:1.14.0' }

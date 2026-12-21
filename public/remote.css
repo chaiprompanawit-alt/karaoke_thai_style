@@ -1,0 +1,100 @@
+/* รีโมทบนมือถือ สีชุดเดียวกับจอทีวี */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+:root { --bg: #0d0f14; --panel: #171a22; --line: #2a2f3b; --text: #f2f3f5; --dim: #a4abb7; --red: #c8102e; --amber: #ffc857; color-scheme: dark; }
+html { -webkit-text-size-adjust: 100%; }
+body { min-height: 100vh; min-height: 100dvh; background: var(--bg); color: var(--text); font: 17px/1.65 "Noto Sans Thai", "Noto Sans", system-ui, -apple-system, "Thonburi", "Leelawadee UI", sans-serif; -webkit-tap-highlight-color: transparent; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+button:active { opacity: .7; }
+button:disabled { opacity: .4; }
+:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+ol { list-style: none; }
+h2 { font-size: 18px; line-height: 1.6; }
+svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+main { max-width: 640px; margin: 0 auto; padding: max(12px, env(safe-area-inset-top)) 14px calc(150px + env(safe-area-inset-bottom)); }
+main > section { display: none; }
+body[data-tab="find"] #find, body[data-tab="queue"] #queue, body[data-tab="control"] #control { display: block; }
+
+/* ใส่รหัส */
+#gate { position: fixed; z-index: 10; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 24px; background: linear-gradient(rgb(13 15 20 / .55), var(--bg) 62%), var(--bg) url("/home.jpg") 78% 0 / auto 62% no-repeat; text-align: center; }
+#gate h1 { font-size: 40px; line-height: 1.5; margin-top: 24vh; }
+#pin { width: 200px; font-size: 36px; text-align: center; letter-spacing: .3em; text-indent: .3em; background: var(--panel); border: 2px solid var(--line); border-radius: 12px; }
+#gate button { width: 200px; min-height: 52px; font-weight: 700; background: var(--red); border-radius: 12px; }
+#gate-msg { color: var(--amber); min-height: 1.65em; }
+#lost { position: sticky; z-index: 5; top: 0; padding: 8px 14px; background: var(--red); text-align: center; }
+
+/* หาเพลง */
+#search { position: sticky; z-index: 2; top: 0; display: flex; align-items: center; padding: 6px 0; background: var(--bg); }
+#search svg { position: absolute; left: 14px; color: var(--dim); }
+#q { width: 100%; min-height: 54px; font-size: 19px; padding: 0 14px 0 48px; background: var(--panel); border: 2px solid var(--red); border-radius: 14px; outline: none; -webkit-appearance: none; appearance: none; }
+#who { display: flex; align-items: center; gap: 10px; margin: 4px 2px 8px; color: var(--dim); }
+#singer { flex: 1; min-width: 0; min-height: 44px; background: none; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--amber); outline: none; }
+#singer::placeholder { color: #808898; }
+#hints { display: flex; gap: 8px; overflow-x: auto; margin: 0 -14px; padding: 0 14px 10px; scrollbar-width: none; }
+#hints:empty { display: none; }
+#hints::-webkit-scrollbar { display: none; }
+#hints button { flex: none; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 22px; background: var(--panel); }
+#find h2 { margin: 4px 0; }
+
+#songs li { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+#songs img { flex: none; width: 104px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: var(--panel); }
+.body { flex: 1; min-width: 0; }
+.title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; line-height: 1.55; }
+.meta { font-size: 14px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta b { color: var(--amber); }
+.acts { flex: none; display: flex; flex-direction: column; gap: 6px; width: 78px; }
+.acts button { min-height: 44px; border-radius: 10px; }
+.acts .go { font-weight: 700; background: var(--red); }
+.acts .go.done { background: none; color: var(--amber); font-size: 15px; line-height: 1.35; }
+.acts .first { min-height: 44px; font-size: 14px; color: var(--dim); border: 1px solid var(--line); }
+#blank { padding: 40px 20px; text-align: center; color: var(--dim); }
+#blank p { white-space: pre-line; }
+
+/* คิว */
+#queue-list li { border-bottom: 1px solid var(--line); }
+#queue-list .row { display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 0; text-align: left; }
+#queue-list .num { flex: none; min-width: 1.4em; color: var(--amber); font-size: 19px; line-height: 1.45; }
+#queue-list .tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding-bottom: 12px; }
+#queue-list .tools button { min-height: 48px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+#queue-list .tools .go { background: var(--red); border-color: var(--red); font-weight: 700; }
+#queue-list .empty { padding: 32px 0; color: var(--dim); text-align: center; border: 0; }
+
+/* คุมทีวี */
+#now { text-align: center; }
+#now-img { display: block; width: 100%; max-width: 420px; margin: 0 auto 10px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 14px; background: var(--panel); }
+#now-state { color: var(--dim); font-size: 15px; }
+#now h2 { font-size: 21px; overflow-wrap: anywhere; }
+#now-meta { margin-top: 4px; font-size: 15px; color: var(--dim); }
+#transport { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 10px; margin: 16px 0; }
+#transport button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 84px; font-size: 16px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+#transport .main { background: var(--red); border-color: var(--red); font-weight: 700; }
+#transport .main svg { width: 32px; height: 32px; }
+.line { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 60px; border-top: 1px solid var(--line); text-align: left; }
+.line > span { flex: none; }
+#volume { flex: 1; min-width: 0; height: 44px; accent-color: var(--red); }
+#volume-text { flex: none; min-width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
+#key-line span { flex: 1; }
+#key-line button { width: 60px; height: 48px; font-size: 26px; line-height: 1; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; }
+#key-text { min-width: 5em; text-align: center; }
+#cheer { width: 100%; min-height: 60px; margin: 4px 0 14px; font-size: 19px; font-weight: 700; color: #1a1300; background: var(--amber); border-radius: 16px; }
+#score span { flex: 1; }
+#score i { position: relative; width: 52px; height: 30px; border-radius: 15px; background: #4a5160; transition: background .15s; }
+#score i::after { content: ""; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
+#score[aria-checked="true"] i { background: var(--red); }
+#score[aria-checked="true"] i::after { left: 25px; }
+#stop { color: #ff8a98; border-bottom: 1px solid var(--line); }
+
+/* แถบล่าง */
+footer { position: fixed; z-index: 3; left: 0; right: 0; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom); }
+#mini { display: flex; align-items: center; gap: 8px; max-width: 640px; margin: 0 auto; padding: 0 4px 0 16px; border-bottom: 1px solid var(--line); }
+body[data-tab="control"] #mini { display: none; }
+#mini-title { flex: 1; min-width: 0; padding: 10px 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#mini-pause { flex: none; width: 52px; height: 48px; }
+#mini-pause svg, #pause svg { fill: currentColor; }
+nav { display: flex; max-width: 640px; margin: 0 auto; }
+nav button { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 8px 0 6px; font-size: 14px; color: var(--dim); }
+body[data-tab="find"] [data-go="find"], body[data-tab="queue"] [data-go="queue"], body[data-tab="control"] [data-go="control"] { color: var(--amber); }
+#toast { position: fixed; z-index: 4; left: 50%; bottom: calc(136px + env(safe-area-inset-bottom)); max-width: calc(100vw - 28px); width: max-content; padding: 10px 18px; border-radius: 14px; background: var(--amber); color: #1a1300; text-align: center; opacity: 0; transform: translate(-50%, 10px); pointer-events: none; transition: opacity .2s, transform .2s; }
+#toast.on { opacity: 1; transform: translate(-50%, 0); }
