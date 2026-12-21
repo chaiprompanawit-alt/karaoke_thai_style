@@ -9,6 +9,7 @@ const count = () => app.eval('window.karaoke.state.queue.length');
 const ids = () => app.eval('window.karaoke.state.queue.map((e) => e.id)');
 const value = () => app.eval("document.getElementById('q').value");
 const current = () => app.eval('window.karaoke.state.current');
+const mode = () => app.eval('document.body.dataset.mode');
 const rowsReady = () => app.wait('ผลค้นหา', "document.querySelectorAll('#results li.sel').length === 1");
 await app.eval('window.__marker = 1');
 await app.playing();
@@ -29,14 +30,20 @@ await check('ภาพใช้งานสำเร็จ: เพลงเล�
   return `${auto.title} → ${song.title} → ${next.title}`;
 });
 
-await check('พิมพ์แล้วเลือกด้วย ↑↓, Enter จอง, Shift+Enter แทรกถัดไป, Esc ล้าง', async () => {
+await check('พิมพ์แล้วเลือกด้วย ← →, Enter จอง, Shift+Enter แทรกถัดไป, Esc ล้าง', async () => {
+  assert.equal(await mode(), 'none');
   await app.type('ใจสั่งมา');
+  assert.equal(await mode(), 'search');
   await rowsReady();
-  await app.key('ArrowDown');
+  await app.key('ArrowRight');
+  await app.key('ArrowRight');
+  await app.key('ArrowLeft');
+  assert.equal(await app.eval("[...document.querySelectorAll('#results li')].findIndex((li) => li.className === 'sel')"), 1);
   const picked = await app.eval("document.querySelector('#results li.sel .title').textContent");
   await app.key('Enter');
   await app.wait('คิวมี 1', 'window.karaoke.state.queue.length === 1');
   assert.equal((await app.state()).queue[0].title, picked);
+  assert.equal(await mode(), 'none', 'จองแล้วหน้าต่างพิมพ์ปิด');
   await app.type('ซมซาน');
   await rowsReady();
   await app.key('Enter', { shift: true });
@@ -45,7 +52,7 @@ await check('พิมพ์แล้วเลือกด้วย ↑↓, Ente
   await app.type('ค้าง');
   await app.key('Escape');
   assert.equal(await value(), '');
-  return `เลือกแถวสอง "${picked}"`;
+  return `เลือกใบที่สอง "${picked}"`;
 });
 
 await check('กด Enter สองเพลงติดกันก่อนผลมา คิวเรียงตามที่พิมพ์ และผลคำเก่าไม่ทับคำใหม่', async () => {
@@ -65,23 +72,53 @@ await check('กด Enter สองเพลงติดกันก่อนผ
   await app.key('Escape');
 });
 
-await check('ในคิว: ↑↓ เลือก, - + เลื่อน (ใช้ปุ่มจริงแม้แป้นไทย), Delete ลบ, Enter เล่นทันที', async () => {
+await check('พิมพ์ค้างไว้แล้วกด ↑↓ เปิดคิว: คำเดิมยังอยู่ Esc กลับไปหน้าต่างพิมพ์ พิมพ์ ข ในคิวไม่ย้ายเพลง', async () => {
+  const before = await ids();
+  await app.type('ทะเล');
+  await app.key('ArrowUp');
+  assert.equal(await mode(), 'queue');
+  await app.key('Escape');
+  assert.deepEqual([await mode(), await value()], ['search', 'ทะเล']);
+  await app.key('Escape');
+  assert.deepEqual([await mode(), await value()], ['none', '']);
+  await app.key('ArrowDown');
+  await app.key('Minus'); // ปุ่มเดียวกับ ข
+  assert.deepEqual([await mode(), await value()], ['search', '-']);
+  assert.deepEqual(await ids(), before);
+  await app.key('Escape');
+});
+
+await check('ไม่กดอะไร 8 วินาที คิวปิดเอง', async () => {
+  await app.key('ArrowDown');
+  await sleep(5000);
+  await app.key('ArrowDown');
+  await sleep(5000);
+  assert.equal(await mode(), 'queue', 'กดอยู่ต้องไม่ปิด');
+  await app.wait('คิวปิด', "document.body.dataset.mode === 'none'", 5000);
+});
+
+await check('ในคิว: ↑↓ เลือก, Shift+↑↓ ย้าย, Delete ลบ, Enter เล่นทันทีแล้วปิดคิว', async () => {
   const before = await ids();
   await app.key('ArrowDown');
   await app.key('ArrowDown');
-  await app.key('Minus');
+  await app.key('ArrowUp', { shift: true });
   assert.deepEqual(await ids(), [before[1], before[0], before[2], before[3]]);
-  await app.key('Equal');
-  assert.deepEqual(await ids(), before);
-  await app.key('NumpadSubtract');
-  await app.key('NumpadAdd');
+  await app.key('ArrowDown', { shift: true });
   assert.deepEqual(await ids(), before);
   await app.key('Delete');
   assert.deepEqual(await ids(), [before[0], before[2], before[3]]);
   await app.key('Enter');
   await app.wait('เล่นเพลงที่เลือก', `window.karaoke.state.current.id === ${JSON.stringify(before[2])}`);
   assert.equal(await count(), 2);
+  assert.equal(await mode(), 'none');
   await app.playing();
+});
+
+await check('ยังไม่ได้ติดตั้งส่วนเสริม กด Ctrl+↑: บอกว่าต้องทำอะไร คิวไม่เปิด', async () => {
+  await app.key('ArrowUp', { ctrl: true });
+  assert.ok((await app.text('msg')).includes('ส่วนเสริม'));
+  assert.equal(await mode(), 'none');
+  assert.equal(await app.text('key'), 'คีย์ปกติ');
 });
 
 await check('F5 ข้ามเพลงโดยไม่รีโหลดหน้า', async () => {
@@ -168,37 +205,48 @@ await app.wait('คิว', 'window.karaoke.state.queue.length >= 3');
 await app.playing();
 
 const layout = () => app.eval(`(() => {
-  const box = (id) => document.getElementById(id).getBoundingClientRect();
-  const px = (s) => parseFloat(getComputedStyle(document.querySelector(s)).fontSize);
-  const stage = box('stage'), bar = box('bar'), side = box('side'), frame = document.querySelector('#stage iframe').getBoundingClientRect();
-  const hit = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
-  const center = [[0.5, 0.5], [0.02, 0.02], [0.98, 0.98], [0.02, 0.98], [0.98, 0.02]].every(([x, y]) => document.elementFromPoint(frame.x + frame.width * x, frame.y + frame.height * y)?.tagName === 'IFRAME');
-  const rows = [...document.querySelectorAll('#results li')].map((li) => li.getBoundingClientRect());
-  return { overlap: hit(stage, bar) || hit(stage, side), uncovered: center, frame: [Math.round(frame.width), Math.round(frame.height)],
-    pageOverflow: document.documentElement.scrollWidth > innerWidth || bar.bottom > innerHeight + 0.5,
-    rowsInside: rows.every((r) => r.bottom <= innerHeight && r.right <= innerWidth), rows: rows.length,
-    resultFont: document.querySelector('#results li') ? px('#results li') : null, nowFont: px('#now-line') };
+  const rect = (s) => document.querySelector(s).getBoundingClientRect();
+  const shown = (s) => getComputedStyle(document.querySelector(s)).opacity === '1';
+  const f = rect('#stage iframe');
+  const free = (x, y) => document.elementFromPoint(f.x + f.width * x, f.y + f.height * y)?.tagName === 'IFRAME';
+  const inside = (r) => r.left >= 0 && r.top >= 0 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5;
+  const cards = [...document.querySelectorAll('#results li')];
+  const clipped = (n) => n.scrollWidth > n.clientWidth + 1;
+  return { frame: [Math.round(f.width), Math.round(f.height)], barBelow: f.bottom <= rect('#bar').top + 0.5, barInside: inside(rect('#bar')),
+    search: shown('#search'), queue: shown('#side'), searchBottom: rect('#search').bottom / f.bottom, sideBottom: rect('#side').bottom <= rect('#bar').top + 2,
+    all: [[0.5, 0.5], [0.02, 0.02], [0.98, 0.98], [0.02, 0.98], [0.98, 0.02]].every(([x, y]) => free(x, y)), lowerHalf: free(0.5, 0.55) && free(0.02, 0.98) && free(0.98, 0.98), left: free(0.3, 0.5),
+    cards: cards.length, cardsInside: cards.every((c) => inside(c.getBoundingClientRect()) && c.scrollHeight <= c.clientHeight + 1), barOverflow: clipped(document.querySelector('#bar')),
+    font: parseFloat(getComputedStyle(cards.find((c) => c.querySelector('.title'))?.firstChild || document.body).fontSize), nowFont: parseFloat(getComputedStyle(document.querySelector('#now-line')).fontSize) };
 })()`);
 
 for (const [w, h] of [[1920, 1080], [1366, 768]]) {
-  await check(`หน้าจอ ${w}×${h} ตอนพิมพ์และไม่พิมพ์: ไม่มีอะไรทับวิดีโอ ไม่ล้น`, async () => {
+  await check(`หน้าจอ ${w}×${h}: วิดีโอไม่ขยับ หน้าต่างลอยขึ้นทีละอัน ครึ่งล่างไม่โดนบังตอนพิมพ์`, async () => {
     await app.size(w, h);
+    await sleep(6200); // ให้ข้อความแจ้งหายก่อน
     const idle = await layout();
     await app.shot(`${shots}${w}x${h}-idle.png`);
     await app.type('ทะเลใจ');
     await rowsReady();
-    await sleep(600);
+    await sleep(700);
     const typing = await layout();
     await app.shot(`${shots}${w}x${h}-typing.png`);
     await app.key('Escape');
-    for (const s of [idle, typing]) {
-      assert.ok(!s.overlap && s.uncovered && !s.pageOverflow, JSON.stringify(s));
-      assert.ok(s.frame[1] >= 200);
+    await app.key('ArrowDown');
+    await sleep(300);
+    const queue = await layout();
+    await app.shot(`${shots}${w}x${h}-queue.png`);
+    await app.key('Escape');
+    for (const s of [idle, typing, queue]) {
+      assert.deepEqual(s.frame, idle.frame);
+      assert.ok(s.barBelow && s.barInside && !s.barOverflow, JSON.stringify(s));
     }
-    assert.ok(typing.rows === 5 && typing.rowsInside, JSON.stringify(typing));
-    assert.ok(idle.frame[1] > typing.frame[1], 'ตอนไม่พิมพ์วิดีโอใหญ่ขึ้น');
-    if (h === 1080) assert.ok(typing.resultFont >= 24 && typing.nowFont >= 28, JSON.stringify(typing));
-    return `วิดีโอ ${idle.frame.join('×')} / ตอนพิมพ์ ${typing.frame.join('×')} ตัวอักษรผลค้น ${typing.resultFont.toFixed(1)}px ชื่อเพลง ${typing.nowFont.toFixed(1)}px`;
+    assert.deepEqual([idle, typing, queue].map((s) => [s.search, s.queue]), [[false, false], [true, false], [false, true]]);
+    assert.ok(idle.all, 'ไม่มีหน้าต่างลอย ต้องกดวิดีโอได้ทุกจุด');
+    assert.ok(typing.lowerHalf && typing.searchBottom < 0.5, JSON.stringify(typing));
+    assert.ok(typing.cards === 5 && typing.cardsInside, JSON.stringify(typing));
+    assert.ok(queue.left && queue.sideBottom, JSON.stringify(queue));
+    if (h === 1080) assert.ok(typing.font >= 24 && typing.nowFont >= 28, JSON.stringify(typing));
+    return `วิดีโอ ${idle.frame.join('×')} หน้าต่างพิมพ์สูง ${Math.round(typing.searchBottom * 100)}% ของวิดีโอ`;
   });
 }
 

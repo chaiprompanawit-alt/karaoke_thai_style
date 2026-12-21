@@ -1,11 +1,12 @@
 import { alternates, introSeconds, isKaraoke, isSung, songQuery } from '../lib/rank.js';
 import * as Q from './queue.js';
 import { createCaster } from './cast.js';
+import { createKey, keyText } from './key.js';
 import { loadApi, createPlayer, decideFailure, MAX_FAILED_SONGS } from './player.js';
 
 const STORE = 'karaoke.v1';
 const RETRY_MS = 30000;
-const HINT = '↑↓ เลือก · Enter จอง · Shift+Enter เพลงถัดไป · F5 ข้าม · F6 พัก · F7 หยุด · F8 แชร์ขึ้นทีวี · Home เริ่มใหม่';
+const QUEUE_MS = 8000; // ไม่กดอะไรนานเท่านี้ คิวปิดเอง
 
 const $ = (id) => document.getElementById(id);
 const input = $('q');
@@ -23,6 +24,8 @@ let original = null; // สำเนาเพลงปัจจุบันก�
 let retried = false;
 let failedSongs = 0;
 let failedBooked = [];
+let mode = 'none'; // หน้าต่างที่ลอยอยู่: none | search | queue
+let queueTimer = null;
 let queueSel = -1;
 let results = null; // { q, items } | { q, error }
 let resultSel = 0;
@@ -56,7 +59,7 @@ function renderMessage() {
   const alert = [...alerts.values()][0];
   const el = $('msg');
   el.className = alert ? 'alert' : notice ? 'notice' : '';
-  el.textContent = alert || notice || (queueSel >= 0 ? 'อยู่ในคิว: Enter เล่นเลย · Delete ลบ · - เลื่อนขึ้น · + เลื่อนลง · Esc กลับ' : HINT);
+  el.textContent = alert || notice || '';
 }
 
 // ---------- หน้าจอ ----------
@@ -69,9 +72,21 @@ function el(tag, className, text) {
   return node;
 }
 
+function setMode(next) {
+  mode = next;
+  document.body.dataset.mode = next;
+  clearTimeout(queueTimer);
+  if (next === 'queue') queueTimer = setTimeout(closeQueue, QUEUE_MS);
+  else queueSel = -1;
+  renderQueue();
+}
+// คำที่พิมพ์ค้างไว้ก่อนเปิดคิวยังอยู่ กลับไปเลือกต่อได้
+const closeQueue = () => setMode(input.value.trim() ? 'search' : 'none');
+
 function renderQueue() {
   if (queueSel >= state.queue.length) queueSel = state.queue.length - 1;
   $('queue-title').textContent = `คิวเพลง (${state.queue.length})`;
+  $('count').textContent = `คิว ${state.queue.length}`;
   const rows = state.queue.map((e, i) => {
     const li = el('li', i === queueSel ? 'sel' : '');
     const body = el('div', 'body');
@@ -95,7 +110,6 @@ function renderNow() {
 
 function renderResults() {
   const q = input.value.trim();
-  document.body.classList.toggle('typing', q.length > 0);
   if (!q) return;
   const hints = suggestions.filter((s) => s !== q);
   $('suggest').textContent = hints.length ? `คำแนะนำ: ${hints.join('  ·  ')}` : '';
@@ -106,7 +120,7 @@ function renderResults() {
   else {
     rows = results.items.slice(0, 5).map((r, i) => {
       const li = el('li', i === resultSel ? 'sel' : '');
-      li.append(el('span', 'title', r.title), el('span', 'meta', r.channel), el('span', 'time', clock(r.duration)));
+      li.append(el('div', 'title', r.title), el('div', 'meta', r.channel), el('div', 'meta', clock(r.duration)));
       return li;
     });
   }
@@ -154,14 +168,13 @@ let suggestTimer = null;
 let searchTimer = null;
 function onType() {
   const q = input.value.trim();
+  if (!q) input.value = ''; // เคาะวรรคเฉยๆ ไม่ต้องค้างไว้
   clearTimeout(suggestTimer);
   clearTimeout(searchTimer);
-  queueSel = -1;
   resultSel = 0;
   if (results?.q !== q) results = null;
   if (!q) suggestions = [];
-  renderQueue();
-  renderMessage();
+  setMode(q ? 'search' : 'none');
   renderResults();
   if (!q) return;
   suggestTimer = setTimeout(async () => {
@@ -207,15 +220,16 @@ function book(entry, next) {
   save();
   if (!state.current && !halted) {
     startNext();
-    notify(`จองแล้ว ${entry.title} เล่นเลย`);
+    notify(`จองแล้ว เล่นเลย · ${entry.title}`);
   } else {
     render();
-    notify(`จองแล้ว ${entry.title} คิวที่ ${place}${state.current?.auto ? ' · กด F5 เพื่อร้องเลย' : ''}`);
+    notify(`จองแล้ว คิวที่ ${place}${state.current?.auto ? ' · กด F5 เพื่อร้องเลย' : ''} · ${entry.title}`);
   }
 }
 
 // ---------- เล่น ----------
 function playCurrent() {
+  key.reset(); // คีย์ที่ปรับไว้เป็นของเพลงก่อน
   original = state.current;
   retried = false;
   upcoming = null;
@@ -389,42 +403,61 @@ function onPlaying() {
 }
 
 // ---------- ส่งขึ้นทีวี ----------
+let tvStatus = 'off';
 const caster = createCaster(({ status, urls, error }) => {
-  $('tv-info').hidden = status === 'off';
+  const changed = status !== tvStatus;
+  const wasOff = tvStatus === 'off';
+  tvStatus = status;
+  $('tv-info').hidden = status === 'off' || status === 'live';
   $('tv-toggle').setAttribute('aria-checked', String(status !== 'off'));
   $('tv-state').textContent = status === 'off' ? 'ปิด' : 'เปิด';
   $('tv-title').textContent = status === 'live' ? 'กำลังแสดงบนทีวี' : 'รอทีวีต่อเข้ามา';
   $('tv-url').textContent = status === 'live' ? '' : urls.join(' หรือ ');
-  if (status === 'live') $('tv-help').textContent = 'เสียงออกที่ทีวี · F8 หรือสวิตช์เพื่อปิด';
-  else if (status === 'starting') $('tv-help').textContent = 'กำลังเตรียม…';
+  if (status === 'starting') $('tv-help').textContent = 'กำลังเตรียม…';
   else if (urls.length) $('tv-help').textContent = 'เปิดเว็บเบราว์เซอร์บนทีวี แล้วพิมพ์ที่อยู่นี้ ทีวีต้องใช้ Wi-Fi เดียวกัน';
   else $('tv-help').textContent = 'ไม่พบ Wi-Fi หรือสายแลน ต่อเครือข่ายก่อนแล้วกด F8 ใหม่';
+  if (changed && status === 'live') notify('กำลังแสดงบนทีวี เสียงออกที่ทีวี · กด F8 เพื่อปิด');
   if (error) notify(error);
+  if (wasOff !== (status === 'off')) key.reroute(); // เสียงย้ายที่ คีย์ต้องตามไป
+});
+
+// ---------- คีย์เพลง ----------
+function renderKey(semis) {
+  $('key').textContent = keyText(semis);
+  $('key').className = semis ? 'chip on' : 'chip';
+}
+const key = createKey({
+  tv: () => (caster.active ? caster.setKey : null),
+  onChange: renderKey,
+  onError: () => notify('ปรับคีย์ไม่ได้ เพลงเล่นคีย์เดิมต่อ ถ้าลองใหม่แล้วยังไม่ได้ ให้ปิดโปรแกรมแล้วเปิดใหม่'),
 });
 
 // ---------- คีย์บอร์ด ----------
-function moveSelection(delta) {
-  if (input.value.trim()) {
-    const n = results?.items ? Math.min(results.items.length, 5) : 0;
-    if (n) resultSel = (resultSel + delta + n) % n;
-    renderResults();
-    return;
-  }
+function moveResult(delta) {
+  const n = results?.items ? Math.min(results.items.length, 5) : 0;
+  if (n) resultSel = (resultSel + delta + n) % n;
+  renderResults();
+}
+
+function moveQueue(delta) {
   const n = state.queue.length;
-  if (!n) return;
-  queueSel = queueSel < 0 ? (delta > 0 ? 0 : n - 1) : (queueSel + delta + n) % n;
-  renderQueue();
-  renderMessage();
+  if (mode !== 'queue' || queueSel < 0) queueSel = delta > 0 ? 0 : n - 1;
+  else if (n) queueSel = (queueSel + delta + n) % n;
+  setMode('queue');
 }
 
 function onKey(e) {
   if (e.isComposing || e.keyCode === 229) return;
+  if (e.ctrlKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+    // มีส่วนเสริมอยู่ ปุ่มนี้จะไม่มาถึงหน้าเว็บ
+    e.preventDefault();
+    if (!e.repeat) notify('ยังปรับคีย์ไม่ได้ ต้องติดตั้งส่วนเสริมหนึ่งครั้ง ดูหัวข้อ "ปรับคีย์" ใน README');
+    return;
+  }
   if (e.ctrlKey || e.altKey || e.metaKey) return;
-  const inQueue = queueSel >= 0 && !input.value;
+  const inQueue = mode === 'queue' && queueSel >= 0;
+  if (mode === 'queue') setMode('queue'); // กดปุ่มอยู่ คิวยังไม่ต้องปิด
   const once = () => { e.preventDefault(); return !e.repeat; };
-  // ใช้ e.code กับ - + เพราะแป้นไทยปุ่มเดียวกันพิมพ์เป็น ข ช
-  const shift = { Minus: -1, NumpadSubtract: -1, Equal: 1, NumpadAdd: 1 }[e.code];
-
   if (e.key === 'F5') { if (once()) skip(); } else if (e.key === 'F6') {
     if (once() && state.current && player) notify(player.toggle() ? 'หยุดชั่วคราว กด F6 เล่นต่อ' : 'เล่นต่อ');
   } else if (e.key === 'F7') { if (once()) { stop(); notify('หยุดแล้ว'); } } else if (e.key === 'Home') {
@@ -433,21 +466,29 @@ function onKey(e) {
     if (once()) caster.toggle();
   } else if (e.key === 'Escape') {
     e.preventDefault();
-    queueSel = -1;
-    clearInput();
+    if (mode === 'queue') closeQueue(); else clearInput();
   } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     e.preventDefault();
-    moveSelection(e.key === 'ArrowUp' ? -1 : 1);
+    const delta = e.key === 'ArrowUp' ? -1 : 1;
+    if (!e.shiftKey) moveQueue(delta);
+    else if (inQueue) {
+      [state, queueSel] = Q.move(state, queueSel, delta);
+      save();
+      render();
+    }
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+    e.preventDefault();
+    if (mode === 'search') moveResult(e.key === 'ArrowLeft' ? -1 : 1);
   } else if (e.key === 'Enter') {
     if (!once()) return;
-    if (input.value.trim()) enterSong(e.shiftKey);
-    else if (inQueue && player && halted !== 'fatal') {
+    if (mode === 'search') enterSong(e.shiftKey);
+    else if (inQueue && !e.shiftKey && player && halted !== 'fatal') {
       turn += 1;
       stopped = false;
       halted = null;
       setAlert('offline', null);
       state = Q.playNow(state, queueSel);
-      queueSel = -1;
+      closeQueue();
       playCurrent();
     }
   } else if (e.key === 'Delete' && inQueue) {
@@ -457,11 +498,6 @@ function onKey(e) {
     save();
     render();
     prepareUpcoming();
-  } else if (shift && inQueue) {
-    e.preventDefault();
-    [state, queueSel] = Q.move(state, queueSel, shift);
-    save();
-    render();
   }
 }
 
@@ -472,6 +508,10 @@ async function boot() {
     onKey(e);
   });
   input.addEventListener('input', onType);
+  addEventListener('message', (e) => { // กด Ctrl+↑ ↓ ส่งมาจากส่วนเสริม
+    if (e.source === window && e.data?.karaoke === 'key-step' && state.current) key.step(e.data.step > 0 ? 1 : -1);
+  });
+  $('side').addEventListener('mousemove', () => { if (mode === 'queue') setMode('queue'); });
   $('tv-toggle').addEventListener('click', () => caster.toggle());
   // คลิกวิดีโอแล้วคีย์บอร์ดจะเข้าไปใน iframe ดึงกลับหลังคลิกทำงานเสร็จ (ปุ่มข้ามโฆษณายังกดได้)
   window.addEventListener('blur', () => setTimeout(() => {
@@ -481,6 +521,8 @@ async function boot() {
   window.addEventListener('focus', () => input.focus());
   window.addEventListener('online', retryOnline);
 
+  setMode('none');
+  renderKey(0);
   render();
   input.focus();
   try { seeds = await (await fetch('/seeds.json')).json(); } catch { /* ยังใช้ Mix ได้ */ }
@@ -512,6 +554,8 @@ window.karaoke = {
   get upcoming() { return upcoming; },
   get halted() { return halted; },
   get caster() { return caster; },
+  get key() { return key; },
+  get mode() { return mode; },
   handleProblem,
 };
 

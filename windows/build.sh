@@ -22,9 +22,9 @@ mkdir -p "$STAGE/app/windows" "$STAGE/app/data" "$STAGE/bin"
 cp "$CACHE/node-v24.18.0.exe" "$STAGE/node.exe"
 cp "$CACHE/yt-dlp-2026.12.12.exe" "$STAGE/bin/yt-dlp.exe"
 touch -d 2026-12-12 "$STAGE/bin/yt-dlp.exe" # ให้ตัวติดตั้งรู้ว่าเก่ากว่าที่ผู้ใช้อัปเดตเอง
-cp -r server.js package.json lib public "$STAGE/app/"
+cp -r server.js package.json lib public extension "$STAGE/app/"
 cp data/seeds.json "$STAGE/app/data/"
-cp windows/launch.mjs windows/local.mjs windows/stop.mjs windows/update-search.cmd "$STAGE/app/windows/"
+cp windows/launch.mjs windows/local.mjs windows/stop.mjs windows/update-search.cmd windows/setup-key.cmd "$STAGE/app/windows/"
 cp "$CACHE/node-LICENSE.txt" "$STAGE/app/node-LICENSE.txt"
 
 OUT="$PWD/dist/Karaoke-Setup-$VERSION.exe"

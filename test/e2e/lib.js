@@ -59,7 +59,7 @@ export function needsWindow() {
 }
 
 const KEYS = {
-  Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40],
+  Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40], ArrowLeft: ['ArrowLeft', 37], ArrowRight: ['ArrowRight', 39],
   Delete: ['Delete', 46], Home: ['Home', 36], F5: ['F5', 116], F6: ['F6', 117], F7: ['F7', 118], F8: ['F8', 119],
   Minus: ['-', 189, '-'], Equal: ['=', 187, '='], NumpadAdd: ['+', 107, '+'], NumpadSubtract: ['-', 109, '-'],
 };
@@ -98,9 +98,9 @@ export async function launch({ port, env = {}, profile, flags = '', headful = fa
       return r.result.value;
     },
     wait(what, expression, timeout) { return waitFor(what, () => app.eval(expression), timeout); },
-    async key(code, { shift = false } = {}) {
+    async key(code, { shift = false, ctrl = false } = {}) {
       const [key, vk, text] = KEYS[code];
-      const base = { key, code, windowsVirtualKeyCode: vk, modifiers: shift ? 8 : 0 };
+      const base = { key, code, windowsVirtualKeyCode: vk, modifiers: (shift ? 8 : 0) + (ctrl ? 2 : 0) };
       await send('Input.dispatchKeyEvent', { type: text ? 'keyDown' : 'rawKeyDown', ...base, ...(text ? { text } : {}) });
       await send('Input.dispatchKeyEvent', { type: 'keyUp', ...base });
       await sleep(80);

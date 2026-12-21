@@ -21,6 +21,17 @@ NODE="$(command -v node || ls -d "$HOME"/.nvm/versions/node/*/bin/node 2>/dev/nu
 CHROME="${KARAOKE_CHROME:-$(command -v google-chrome || command -v chromium || command -v chromium-browser)}"
 [ -n "$CHROME" ] || fail "ไม่พบ Google Chrome"
 
+# ติดตั้งส่วนเสริมปรับคีย์ (ครั้งเดียว) ลงในโปรไฟล์ของคาราโอเกะ ไม่ยุ่งกับ Chrome ที่ใช้ประจำ
+if [ "${1:-}" = "--setup-key" ]; then
+  echo "ในหน้าต่างที่เปิดขึ้นมา"
+  echo "1. พิมพ์ chrome://extensions ในช่องที่อยู่ แล้วกด Enter"
+  echo '2. เปิดสวิตช์ "โหมดนักพัฒนาซอฟต์แวร์" มุมขวาบน'
+  echo "3. กด \"โหลดส่วนขยายที่แตกไฟล์แล้ว\" มุมซ้ายบน แล้วเลือกโฟลเดอร์ $DIR/extension"
+  echo "4. ปิดหน้าต่าง แล้วเปิดคาราโอเกะตามปกติ"
+  # shellcheck disable=SC2086
+  exec "$CHROME" --user-data-dir="$PROFILE" --no-first-run --no-default-browser-check --new-window ${KARAOKE_CHROME_FLAGS:-}
+fi
+
 ours() { curl -s --max-time 8 "$URL/api/health" 2>/dev/null | grep -q '"app":"karaoke"'; }
 busy() { (exec 3<>"/dev/tcp/localhost/$PORT") 2>/dev/null; }
 

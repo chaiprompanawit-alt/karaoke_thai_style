@@ -15,6 +15,8 @@ const FILES = {
   '/app.js': ['public/app.js', 'text/javascript'],
   '/player.js': ['public/player.js', 'text/javascript'],
   '/cast.js': ['public/cast.js', 'text/javascript'],
+  '/key.js': ['public/key.js', 'text/javascript'],
+  '/key-worklet.js': ['extension/key-worklet.js', 'text/javascript'],
   '/queue.js': ['public/queue.js', 'text/javascript'],
   '/lib/rank.js': ['lib/rank.js', 'text/javascript'],
   '/seeds.json': ['data/seeds.json', 'application/json'],

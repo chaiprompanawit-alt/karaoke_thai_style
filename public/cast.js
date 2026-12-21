@@ -15,6 +15,7 @@ export function createCaster(onChange) {
   let urls = null; // null = เซิร์ฟเวอร์ยังเปิดพอร์ตไม่เสร็จ
   let lostTimer = null;
   let starting = false;
+  let shift = null; // { context, node, track } เสียงที่ปรับคีย์แล้ว มีเฉพาะตอนคีย์ไม่ปกติ
   const peers = new Map(); // id -> { pc, live, early, ready }
 
   const post = (id, data) => fetch('/api/cast/signal', {
@@ -40,6 +41,33 @@ export function createCaster(onChange) {
     report();
   }
 
+  const audioTrack = () => shift?.track || stream.getAudioTracks()[0];
+  function endShift() {
+    shift?.context.close().catch(() => {});
+    shift = null;
+  }
+  async function setKey(semis) {
+    if (!stream) return;
+    if (semis && !shift) {
+      const from = stream;
+      const context = new AudioContext({ latencyHint: 'interactive' });
+      await context.audioWorklet.addModule('/key-worklet.js');
+      if (stream !== from) { context.close(); return; } // เลิกแชร์ไประหว่างเตรียม
+      const node = new AudioWorkletNode(context, 'key-shift', { outputChannelCount: [2] });
+      const out = context.createMediaStreamDestination();
+      context.createMediaStreamSource(new MediaStream(stream.getAudioTracks())).connect(node).connect(out);
+      shift = { context, node, track: out.stream.getAudioTracks()[0] };
+    }
+    if (semis) shift.node.port.postMessage(semis);
+    const old = shift;
+    if (!semis) shift = null;
+    for (const { pc } of peers.values()) {
+      const sender = pc.getSenders().find((x) => x.track?.kind === 'audio');
+      if (sender && sender.track !== audioTrack()) await sender.replaceTrack(audioTrack());
+    }
+    if (!semis) old?.context.close().catch(() => {});
+  }
+
   function preferH264(pc) {
     // ทีวีส่วนใหญ่มีชิปถอด H.264 ภาพจึงลื่นกว่า ถ้าทีวีไม่รับจะตกไปใช้ตัวอื่นเอง
     const codecs = RTCRtpReceiver.getCapabilities('video')?.codecs;
@@ -54,7 +82,7 @@ export function createCaster(onChange) {
     const pc = new RTCPeerConnection({ iceServers: [] });
     const peer = { pc, live: false, early: [], ready: false };
     peers.set(id, peer);
-    for (const track of stream.getTracks()) pc.addTrack(track, stream);
+    for (const track of [...stream.getVideoTracks(), audioTrack()]) pc.addTrack(track, stream);
     preferH264(pc);
     for (const sender of pc.getSenders()) {
       const p = sender.getParameters();
@@ -96,6 +124,7 @@ export function createCaster(onChange) {
     events = null;
     for (const { pc } of peers.values()) pc.close();
     peers.clear();
+    endShift();
     const old = stream;
     stream = null;
     old?.getTracks().forEach((t) => t.stop());
@@ -137,5 +166,5 @@ export function createCaster(onChange) {
     };
   }
 
-  return { toggle: () => (stream ? stop() : start()), get active() { return !!stream; }, get peers() { return peers; }, get stream() { return stream; } };
+  return { setKey, toggle: () => (stream ? stop() : start()), get active() { return !!stream; }, get peers() { return peers; }, get stream() { return stream; } };
 }

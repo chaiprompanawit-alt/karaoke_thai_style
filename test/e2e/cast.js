@@ -104,8 +104,21 @@ try {
     await app.key('F8');
     await waitFor('ต่อกลับเอง', () => tv.eval("document.getElementById('note').className === 'off'"), 20000);
   });
+  await check('ปรับคีย์ระหว่างแชร์: ทีวีได้เสียงที่แปลงแล้ว กลับคีย์ปกติก็ยังมีเสียง', async () => {
+    const track = () => app.eval("(() => { const [p] = window.karaoke.caster.peers.values(); const t = p.pc.getSenders().find((s) => s.track?.kind === 'audio').track; return t === window.karaoke.caster.stream.getAudioTracks()[0] ? 'เดิม' : 'แปลงแล้ว'; })()");
+    const heard = async () => { const a = (await inbound('audio')).energy; await sleep(1500); return (await inbound('audio')).energy - a; };
+    assert.equal(await track(), 'เดิม');
+    await app.eval('window.karaoke.key.step(1)');
+    await waitFor('เสียงแปลงแล้ว', async () => (await track()) === 'แปลงแล้ว', 5000);
+    const shifted = await heard();
+    assert.ok(shifted > 0, 'เสียงเงียบหลังปรับคีย์');
+    await app.eval('window.karaoke.key.step(-1)');
+    await waitFor('เสียงเดิม', async () => (await track()) === 'เดิม', 5000);
+    assert.ok((await heard()) > 0, 'เสียงเงียบหลังกลับคีย์ปกติ');
+  });
   await check('คลิกสวิตช์บนหน้าจอ ปิดแล้วเปิดแชร์ได้ และพิมพ์เพลงต่อได้ทันที', async () => {
     const click = async () => {
+      await app.key('ArrowDown'); // สวิตช์อยู่ในหน้าต่างคิว
       const [x, y] = await app.eval("(() => { const r = document.querySelector('#tv-toggle i').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()");
       await app.click(x, y);
     };

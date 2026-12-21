@@ -5,6 +5,7 @@
   --big: clamp(21px, 1.5vw, 40px);
   --row: clamp(19px, 1.3vw, 34px);
   --small: clamp(15px, 0.95vw, 24px);
+  --bar: calc(var(--big) * 1.7 + 10px);
 }
 html, body { height: 100%; overflow: hidden; }
 body {
@@ -15,23 +16,43 @@ body {
 }
 ol { list-style: none; }
 
-/* วิดีโอ คิว และแถบล่างอยู่คนละกรอบ ไม่มีอะไรวางทับเครื่องเล่น */
-#top { flex: 1; min-height: 0; display: flex; }
-#stage { flex: 1; min-width: 0; background: #000; overflow: hidden; }
+/* วิดีโอขนาดคงที่ หน้าต่างพิมพ์และคิวลอยทับเฉพาะตอนใช้ */
+#stage { flex: 1; min-height: 0; background: #000; overflow: hidden; }
 #stage > * { display: block; width: 100%; height: 100%; border: 0; }
-#side { width: clamp(280px, 23vw, 620px); flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 2px solid var(--line); }
+
+/* ซ่อนด้วย opacity เท่านั้น ช่องพิมพ์ต้องรับตัวอักษรแรกได้ตอนที่ยังมองไม่เห็น */
+.over { position: fixed; z-index: 2; background: rgb(23 26 34 / .96); opacity: 0; pointer-events: none; transition: opacity .12s; }
+body[data-mode="search"] #search, body[data-mode="queue"] #side { opacity: 1; pointer-events: auto; }
+.hint { font-size: var(--small); color: var(--dim); }
+
+/* อยู่ด้านบน เพราะเนื้อเพลงมักอยู่ครึ่งล่างของคลิป */
+#search { top: 0; left: 0; right: 0; padding: 10px 16px 6px; border-bottom: 2px solid var(--line); }
+#box { display: flex; align-items: center; gap: 12px; font-size: var(--big); }
+#box span { flex: none; color: var(--dim); }
+#q {
+  flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--bg);
+  border: 2px solid var(--red); border-radius: 6px; padding: 0 12px; line-height: 1.7; outline: none; caret-color: var(--amber);
+}
+#suggest { font-size: var(--small); color: var(--dim); height: 1.7em; margin: 2px 0; }
+#results { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; height: calc(var(--row) * 3.2 + var(--small) * 3.4 + 16px); }
+#results li { padding: 6px 12px; border: 2px solid var(--line); border-radius: 6px; background: var(--bg); overflow: hidden; }
+#results li.sel { border-color: #fff; background: var(--red); }
+#results .title { font-size: var(--row); height: 3.2em; }
+#results .meta { font-size: var(--small); }
+#results .empty { grid-column: 1 / -1; display: flex; align-items: center; color: var(--dim); font-size: var(--row); }
+
+#side { top: 0; right: 0; bottom: var(--bar); width: clamp(340px, 30vw, 700px); display: flex; flex-direction: column; border-left: 2px solid var(--line); }
 #side h1 { font-size: var(--big); padding: 6px 16px; border-bottom: 2px solid var(--line); }
+#side .hint { padding: 4px 16px 0; }
 #queue { flex: 1; overflow: hidden auto; }
 #queue li { display: flex; gap: 10px; padding: 4px 16px; border-bottom: 1px solid var(--line); }
 #queue .num { font-size: var(--row); color: var(--amber); min-width: 1.6em; }
 #queue .body { min-width: 0; flex: 1; }
-/* ชื่อในคิวให้ได้สองบรรทัด ตัดบรรทัดเดียวจะไม่เห็นว่าเพลงอะไร */
-#queue .title { font-size: var(--row); line-height: 1.6; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#queue .title { font-size: var(--row); }
 #queue .meta { font-size: var(--small); }
 #queue .empty { display: block; color: var(--dim); font-size: var(--small); padding: 12px 16px; }
 
-#tv { flex: none; padding: 8px 16px 10px; border-top: 2px solid var(--line); font-size: var(--small); }
-#tv-toggle { display: flex; align-items: center; gap: 12px; width: 100%; font: inherit; font-size: var(--row); color: var(--text); background: none; border: 0; cursor: pointer; text-align: left; }
+#tv-toggle { flex: none; display: flex; align-items: center; gap: 12px; margin-top: 6px; padding: 6px 16px; font: inherit; font-size: var(--row); color: var(--text); background: none; border: 0; border-top: 2px solid var(--line); cursor: pointer; text-align: left; }
 #tv-toggle span { flex: 1; }
 #tv-toggle i { flex: none; position: relative; width: 2.3em; height: 1.25em; border-radius: 1em; background: #4a5160; transition: background .15s; }
 #tv-toggle i::after { content: ""; position: absolute; top: .15em; left: .15em; width: .95em; height: .95em; border-radius: 50%; background: #fff; transition: left .15s; }
@@ -39,45 +60,33 @@ ol { list-style: none; }
 #tv-toggle[aria-checked="true"] i { background: var(--red); }
 #tv-toggle[aria-checked="true"] i::after { left: 1.2em; }
 #tv-toggle[aria-checked="true"] b { color: var(--amber); }
-#tv h2 { font-size: var(--row); color: var(--amber); }
+/* ที่อยู่ให้พิมพ์บนทีวี ค้างไว้จนทีวีต่อเข้ามา */
+#tv-info { position: fixed; z-index: 1; left: 16px; bottom: calc(var(--bar) + 16px); max-width: 60vw; padding: 8px 16px; background: rgb(23 26 34 / .96); border: 2px solid var(--line); border-radius: 6px; font-size: var(--small); }
+#tv-info h2 { font-size: var(--row); color: var(--amber); }
 #tv-url { font-size: var(--big); font-weight: 700; overflow-wrap: anywhere; }
-#tv p { color: var(--dim); }
-#tv-url:empty, #tv p:empty { display: none; }
+#tv-info p { color: var(--dim); }
+#tv-url:empty { display: none; }
 
-.title, .meta, #now-title, #next-title, #msg, #suggest { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* ชื่อเพลงให้ได้สองบรรทัด ตัดบรรทัดเดียวจะไม่เห็นว่าเพลงอะไร */
+li .title { line-height: 1.6; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+li .meta, #now-title, #next-title, #msg, #suggest { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { color: var(--dim); }
-li.sel { background: var(--red); }
+#side li.sel { background: var(--red); }
 li.sel .meta, li.sel .num { color: #fff; }
 
-#bar { flex: none; background: var(--panel); border-top: 2px solid var(--line); }
-#row { display: flex; gap: 24px; padding: 6px 16px; }
-#search, #now { flex: 1; min-width: 0; }
-#box { display: flex; align-items: center; gap: 12px; font-size: var(--big); }
-#box span { flex: none; color: var(--dim); }
-#q {
-  flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--bg);
-  border: 2px solid var(--line); border-radius: 6px; padding: 0 12px; line-height: 1.7; outline: none; caret-color: var(--amber);
-}
-#q:focus { border-color: var(--red); }
-#msg { font-size: var(--small); color: var(--dim); }
-#msg.notice { color: var(--amber); }
-#msg.alert { color: #fff; background: var(--red); padding: 0 10px; border-radius: 4px; white-space: normal; }
-#now-line { display: flex; align-items: center; gap: 10px; font-size: var(--big); }
-#next-line { display: flex; align-items: center; gap: 10px; font-size: var(--small); }
+#bar { flex: none; height: var(--bar); display: flex; align-items: center; gap: 18px; padding: 0 16px; background: var(--panel); border-top: 2px solid var(--line); font-size: var(--small); }
+#now-line, #next-line { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
+#now-line { flex: 1.5; font-size: var(--big); }
 #now-title, #next-title { min-width: 0; }
-.label { flex: none; color: var(--dim); }
+.label, #keys { flex: none; color: var(--dim); }
 .badge { flex: none; font-size: var(--small); line-height: 1.6; color: #111; background: var(--amber); border-radius: 4px; padding: 0 8px; }
-
-/* แถบผลค้นหาโผล่เฉพาะตอนพิมพ์ สูงคงที่ วิดีโอจะได้ไม่ขยับไปมา */
-#panel { display: none; padding: 0 16px 8px; }
-body.typing #panel { display: block; }
-#suggest { font-size: var(--small); color: var(--dim); height: 1.7em; }
-#results { height: calc(var(--row) * 1.7 * 5); }
-#results li { display: flex; gap: 16px; align-items: baseline; padding: 0 10px; font-size: var(--row); height: calc(var(--row) * 1.7); border-radius: 4px; }
-#results .title { flex: 1; min-width: 0; }
-#results .meta { flex: none; font-size: var(--small); max-width: 30vw; }
-#results .time { flex: none; font-size: var(--small); color: var(--dim); width: 4em; text-align: right; }
-#results li.sel .time { color: #fff; }
-#results .empty { color: var(--dim); }
+.chip { flex: none; font-size: var(--row); }
+#key.on { color: var(--amber); }
+/* มีข้อความเมื่อไร ใช้ที่ของชื่อเพลงชั่วคราว จะได้อ่านได้ครบ */
+#msg { display: none; flex: 1; min-width: 0; font-size: var(--row); }
+#msg.notice, #msg.alert { display: block; }
+#msg.notice { color: var(--amber); }
+#msg.alert { color: #fff; background: var(--red); padding: 0 10px; border-radius: 4px; font-size: var(--small); }
+#msg.notice ~ #now-line, #msg.notice ~ #next-line, #msg.alert ~ #now-line, #msg.alert ~ #next-line, #msg.alert ~ #keys { display: none; }
 
 #blocked { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px; background: var(--bg); font-size: var(--big); }

@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAqJO5S20HnfmoZHcrATYtuZzNUxgayEOgZuQJY7z+c3PoDwfPCgzb3tr41+YWNsIQoQj9lk+TgdFUl9aNaWQaL/M7IHq4CYHYaS0E/W4Pj4ZVJg4xtT0R+GLhuZKQ219ZHIYOLJa8Af0E92hy5+x5G5wJWWa3wrkfnA7zBIlgAG2sCrX3Ub/NzCTbyQ84RIMSJgIKublMGP8kL7agBICcAounOkBhPpxK+lKEBoBDCnOG9HZTbkY1TDXfVUqlffN3iyvNP+mQnLzc2M/v5QtirWewT6eoj396SGPyFE7hDDHVU6S1Mm0uZkitt8UOeGlu67dGRGhDDmFfQs/M1I8EPQIDAQAB",
+  "name": "ปรับคีย์คาราโอเกะ",
+  "version": "1.0",
+  "description": "แปลงเสียงเพลงของโปรแกรมคาราโอเกะให้สูงขึ้นหรือต่ำลง ใช้เฉพาะหน้าโปรแกรมในเครื่องนี้",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "activeTab",
+    "scripting",
+    "tabCapture",
+    "offscreen"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "commands": {
+    "key-up": {
+      "suggested_key": {
+        "default": "Ctrl+Up"
+      },
+      "description": "เพิ่มคีย์ครึ่งเสียง"
+    },
+    "key-down": {
+      "suggested_key": {
+        "default": "Ctrl+Down"
+      },
+      "description": "ลดคีย์ครึ่งเสียง"
+    }
+  }
+}

@@ -64,6 +64,7 @@ Section
   CreateDirectory "$SMPROGRAMS\คาราโอเกะ"
   CreateShortcut "$SMPROGRAMS\คาราโอเกะ\คาราโอเกะ.lnk" "$INSTDIR\karaoke.exe"
   CreateShortcut "$SMPROGRAMS\คาราโอเกะ\อัปเดตตัวค้นหาเพลง.lnk" "$INSTDIR\app\windows\update-search.cmd" "" "$INSTDIR\karaoke.exe"
+  CreateShortcut "$SMPROGRAMS\คาราโอเกะ\ติดตั้งตัวปรับคีย์.lnk" "$INSTDIR\app\windows\setup-key.cmd" "" "$INSTDIR\karaoke.exe"
   CreateShortcut "$SMPROGRAMS\คาราโอเกะ\ถอนการติดตั้ง.lnk" "$INSTDIR\uninstall.exe"
   CreateShortcut "$DESKTOP\คาราโอเกะ.lnk" "$INSTDIR\karaoke.exe"
 
