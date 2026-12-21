@@ -1,10 +1,11 @@
-import { alternates } from '../lib/rank.js';
+import { alternates, introSeconds, isKaraoke, isSung, songQuery } from '../lib/rank.js';
 import * as Q from './queue.js';
+import { createCaster } from './cast.js';
 import { loadApi, createPlayer, decideFailure, MAX_FAILED_SONGS } from './player.js';
 
 const STORE = 'karaoke.v1';
 const RETRY_MS = 30000;
-const HINT = '↑↓ เลือก · Enter จอง · Shift+Enter เพลงถัดไป · F5 ข้าม · F6 พัก · F7 หยุด · Home เริ่มใหม่';
+const HINT = '↑↓ เลือก · Enter จอง · Shift+Enter เพลงถัดไป · F5 ข้าม · F6 พัก · F7 หยุด · F8 แชร์ขึ้นทีวี · Home เริ่มใหม่';
 
 const $ = (id) => document.getElementById(id);
 const input = $('q');
@@ -220,7 +221,7 @@ function playCurrent() {
   upcoming = null;
   clearTimeout(prepareRetry);
   save();
-  player.load(state.current.id);
+  player.load(state.current.id, introSeconds(state.current));
   render();
   prepareUpcoming();
 }
@@ -260,10 +261,14 @@ async function startNext() {
 
 async function pickAutoSong(last) {
   const options = { knownArtists: seeds.artists };
-  const wrap = (item, list) => item && Q.makeEntry(item, { auto: true, alts: alternates(item, list, 3, seeds.artists) });
+  const wrap = (item, list) => item && Q.makeEntry(item, { auto: true, alts: alternates(item, list.filter(isSung), 3, seeds.artists) });
+  const sung = async (q) => (await api(`/api/sung?q=${encodeURIComponent(q)}`)).results;
   if (last) {
     try {
-      const { results: list } = await api(`/api/mix?id=${last.id}`);
+      // Mix ของคลิปคาราโอเกะมีแต่คาราโอเกะ จึงหาต้นฉบับของเพลงนั้นก่อนแล้วใช้ Mix ของต้นฉบับ
+      let from = last.id;
+      if (isKaraoke(last)) from = (await sung(songQuery(last.title)))[0]?.id;
+      const { results: list } = from ? await api(`/api/mix?id=${from}`) : { results: [] };
       const item = Q.pickAuto(list, state.history, { ...options, avoid: state.queue });
       if (item) return wrap(item, list);
     } catch { /* ไปใช้ seeds */ }
@@ -271,7 +276,7 @@ async function pickAutoSong(last) {
   const words = [...seeds.queries].sort(() => Math.random() - 0.5).slice(0, 4);
   for (const word of words) {
     try {
-      const list = await searchSongs(word);
+      const list = await sung(word);
       const item = Q.pickAuto(list, state.history, { ...options, avoid: state.queue, random: Math.random });
       if (item) return wrap(item, list);
     } catch {
@@ -332,14 +337,14 @@ function handleProblem(code) {
   } else if (action === 'retry') {
     retried = true;
     const mine = turn;
-    setTimeout(() => { if (mine === turn && state.current) player.load(state.current.id); }, 1500);
+    setTimeout(() => { if (mine === turn && state.current) player.load(state.current.id, introSeconds(state.current)); }, 1500);
   } else if (action === 'alternate') {
     state = Q.useAlternate(state);
     retried = false;
     save();
     render();
     notify(`คลิปนี้เล่นไม่ได้ ใช้คลิปสำรองของ ${cur.title}`);
-    player.load(state.current.id);
+    player.load(state.current.id, introSeconds(state.current));
   } else if (action === 'skip') {
     failedSongs += 1;
     if (!cur.auto) failedBooked.push(original);
@@ -383,6 +388,20 @@ function onPlaying() {
   setAlert('offline', null);
 }
 
+// ---------- ส่งขึ้นทีวี ----------
+const caster = createCaster(({ status, urls, error }) => {
+  $('tv-info').hidden = status === 'off';
+  $('tv-toggle').setAttribute('aria-checked', String(status !== 'off'));
+  $('tv-state').textContent = status === 'off' ? 'ปิด' : 'เปิด';
+  $('tv-title').textContent = status === 'live' ? 'กำลังแสดงบนทีวี' : 'รอทีวีต่อเข้ามา';
+  $('tv-url').textContent = status === 'live' ? '' : urls.join(' หรือ ');
+  if (status === 'live') $('tv-help').textContent = 'เสียงออกที่ทีวี · F8 หรือสวิตช์เพื่อปิด';
+  else if (status === 'starting') $('tv-help').textContent = 'กำลังเตรียม…';
+  else if (urls.length) $('tv-help').textContent = 'เปิดเว็บเบราว์เซอร์บนทีวี แล้วพิมพ์ที่อยู่นี้ ทีวีต้องใช้ Wi-Fi เดียวกัน';
+  else $('tv-help').textContent = 'ไม่พบ Wi-Fi หรือสายแลน ต่อเครือข่ายก่อนแล้วกด F8 ใหม่';
+  if (error) notify(error);
+});
+
 // ---------- คีย์บอร์ด ----------
 function moveSelection(delta) {
   if (input.value.trim()) {
@@ -410,6 +429,8 @@ function onKey(e) {
     if (once() && state.current && player) notify(player.toggle() ? 'หยุดชั่วคราว กด F6 เล่นต่อ' : 'เล่นต่อ');
   } else if (e.key === 'F7') { if (once()) { stop(); notify('หยุดแล้ว'); } } else if (e.key === 'Home') {
     if (once() && state.current) player?.restart();
+  } else if (e.key === 'F8') {
+    if (once()) caster.toggle();
   } else if (e.key === 'Escape') {
     e.preventDefault();
     queueSel = -1;
@@ -451,6 +472,7 @@ async function boot() {
     onKey(e);
   });
   input.addEventListener('input', onType);
+  $('tv-toggle').addEventListener('click', () => caster.toggle());
   // คลิกวิดีโอแล้วคีย์บอร์ดจะเข้าไปใน iframe ดึงกลับหลังคลิกทำงานเสร็จ (ปุ่มข้ามโฆษณายังกดได้)
   window.addEventListener('blur', () => setTimeout(() => {
     if (document.activeElement?.tagName === 'IFRAME') input.focus();
@@ -489,6 +511,7 @@ window.karaoke = {
   get player() { return player; },
   get upcoming() { return upcoming; },
   get halted() { return halted; },
+  get caster() { return caster; },
   handleProblem,
 };
 

@@ -10,7 +10,7 @@ html, body { height: 100%; overflow: hidden; }
 body {
   display: flex; flex-direction: column;
   background: var(--bg); color: var(--text);
-  font-family: "Noto Sans Thai", "Noto Sans", sans-serif;
+  font-family: "Noto Sans Thai", "Noto Sans", "Leelawadee UI", sans-serif;
   line-height: 1.7; /* สระบนล่างและวรรณยุกต์ต้องไม่โดนตัด */
 }
 ol { list-style: none; }
@@ -29,6 +29,20 @@ ol { list-style: none; }
 #queue .title { font-size: var(--row); line-height: 1.6; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 #queue .meta { font-size: var(--small); }
 #queue .empty { display: block; color: var(--dim); font-size: var(--small); padding: 12px 16px; }
+
+#tv { flex: none; padding: 8px 16px 10px; border-top: 2px solid var(--line); font-size: var(--small); }
+#tv-toggle { display: flex; align-items: center; gap: 12px; width: 100%; font: inherit; font-size: var(--row); color: var(--text); background: none; border: 0; cursor: pointer; text-align: left; }
+#tv-toggle span { flex: 1; }
+#tv-toggle i { flex: none; position: relative; width: 2.3em; height: 1.25em; border-radius: 1em; background: #4a5160; transition: background .15s; }
+#tv-toggle i::after { content: ""; position: absolute; top: .15em; left: .15em; width: .95em; height: .95em; border-radius: 50%; background: #fff; transition: left .15s; }
+#tv-toggle b { flex: none; min-width: 2.2em; color: var(--dim); }
+#tv-toggle[aria-checked="true"] i { background: var(--red); }
+#tv-toggle[aria-checked="true"] i::after { left: 1.2em; }
+#tv-toggle[aria-checked="true"] b { color: var(--amber); }
+#tv h2 { font-size: var(--row); color: var(--amber); }
+#tv-url { font-size: var(--big); font-weight: 700; overflow-wrap: anywhere; }
+#tv p { color: var(--dim); }
+#tv-url:empty, #tv p:empty { display: none; }
 
 .title, .meta, #now-title, #next-title, #msg, #suggest { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .meta { color: var(--dim); }

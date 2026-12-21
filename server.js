@@ -1,9 +1,12 @@
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
-import { search, mix, suggest, health, cleanQuery, ID_RE } from './lib/youtube.js';
+import { createCast, readJson, sameOrigin } from './lib/cast.js';
+import { search, searchSung, mix, suggest, health, cleanQuery, ID_RE } from './lib/youtube.js';
 
 const PORT = Number(process.env.KARAOKE_PORT) || 8787;
+const TV_PORT = Number(process.env.KARAOKE_TV_PORT) || PORT + 1;
 const root = new URL('./', import.meta.url);
+const cast = createCast({ port: TV_PORT, publicDir: new URL('public/', root) });
 
 // เสิร์ฟเฉพาะไฟล์ในรายการนี้ จึงไม่มีทางอ่านไฟล์อื่นในเครื่อง
 const FILES = {
@@ -11,6 +14,7 @@ const FILES = {
   '/style.css': ['public/style.css', 'text/css'],
   '/app.js': ['public/app.js', 'text/javascript'],
   '/player.js': ['public/player.js', 'text/javascript'],
+  '/cast.js': ['public/cast.js', 'text/javascript'],
   '/queue.js': ['public/queue.js', 'text/javascript'],
   '/lib/rank.js': ['lib/rank.js', 'text/javascript'],
   '/seeds.json': ['data/seeds.json', 'application/json'],
@@ -34,14 +38,26 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, 'http://localhost');
     const site = req.headers['sec-fetch-site'];
     if (url.pathname.startsWith('/api/') && site && site !== 'same-origin' && site !== 'none') return json(res, 403, { error: 'forbidden' });
+    if (req.method === 'POST' && sameOrigin(req)) {
+      if (url.pathname === '/api/cast/signal') return json(res, cast.signal(await readJson(req)) ? 200 : 404, {});
+      // ตัวติดตั้งใช้ปิดเซิร์ฟเวอร์ก่อนลงทับหรือถอนการติดตั้ง
+      if (url.pathname === '/api/quit') {
+        res.on('finish', () => process.exit(0));
+        return json(res, 200, {});
+      }
+    }
     if (req.method !== 'GET') return json(res, 405, { error: 'method' });
 
     const q = cleanQuery(url.searchParams.get('q'));
     switch (url.pathname) {
       case '/api/health':
-        return json(res, 200, { app: 'karaoke', ytdlp: await health() });
+        return json(res, 200, url.searchParams.has('quick') ? { app: 'karaoke' } : { app: 'karaoke', ytdlp: await health() });
+      case '/api/cast/events':
+        return cast.open(res);
       case '/api/search':
         return json(res, 200, { q, results: await search(q) });
+      case '/api/sung':
+        return json(res, 200, { q, results: await searchSung(q) });
       case '/api/suggest':
         return json(res, 200, { q, suggestions: await suggest(q) });
       case '/api/mix': {

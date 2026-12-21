@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as Q from '../public/queue.js';
-import { sameSong, artistSet, isKaraoke } from '../lib/rank.js';
+import { sameSong, artistSet, isSung } from '../lib/rank.js';
 
 const song = (n, title = `เพลงที่${n} คาราโอเกะ`) => ({ id: String(n).padStart(11, 'x'), title, channel: 'ช่อง', duration: 240 });
 const entry = (n, opts) => Q.makeEntry(song(n), opts);
@@ -55,7 +55,7 @@ test('ประวัติไม่เกิน 50 เพลง', () => {
   assert.equal(s.history.length, 50);
 });
 
-const mixRows = readFileSync(new URL('../reference/mix-sample.tsv', import.meta.url), 'utf8').trim().split('\n').map((l) => {
+const mixRows = readFileSync(new URL('../reference/mix-sung-sample.tsv', import.meta.url), 'utf8').trim().split('\n').map((l) => {
   const [id, duration, channel, title] = l.split('\t');
   return { id, duration: Number(duration), channel, title };
 });
@@ -69,7 +69,7 @@ test('เลือกเพลงอัตโนมัติจาก mix จร
   assert.equal(history.length, mixRows.length, 'LOSO หลายเพลงต้องไม่ถูกนับว่าซ้ำกันเพราะศิลปินเดียวกัน');
   const artists = artistSet(seeds.artists);
   for (let i = 0; i < history.length; i++) {
-    assert.ok(isKaraoke(history[i]));
+    assert.ok(isSung(history[i]));
     for (let j = i + 1; j < history.length; j++) {
       assert.notEqual(history[i].id, history[j].id);
       assert.ok(!sameSong(history[i].title, history[j].title, artists), `${history[i].title} / ${history[j].title}`);
@@ -83,8 +83,8 @@ test('ข้ามเพลงตั้งต้น id ซ้ำ และเพ
     { id: 'dqC_UuURbLs', title: 'ทะเลใจ คาราโอเกะ', channel: 'NJ', duration: 264 },
     { id: '8x6w1BjHAqY', title: 'คาราบาว - ทะเลใจ [Official Karaoke]', channel: 'Carabao Official', duration: 269 },
     { id: 'nQCffNfwxpg', title: 'คาราบาว - ทะเลใจ  [Official Audio]', channel: 'Carabao Official', duration: 262 },
-    { id: 'aaaaaaaaaaa', title: 'เพลงรัก Official MV', channel: 'GMM', duration: 262 },
-    { id: '1PYJ7XvFKcQ', title: 'ตลอดเวลา คาราโอเกะ', channel: 'NJ', duration: 235 },
+    { id: 'aaaaaaaaaaa', title: 'วณิพก คาราโอเกะ', channel: 'Oke Online', duration: 262 },
+    { id: '1PYJ7XvFKcQ', title: 'พงษ์สิทธิ์ คำภีร์ - ตลอดเวลา [Official MV]', channel: 'WARNER', duration: 235 },
   ];
   assert.equal(Q.pickAuto(list, history, opts).id, '1PYJ7XvFKcQ');
   assert.equal(Q.pickAuto(list.slice(0, 4), history, opts), null);

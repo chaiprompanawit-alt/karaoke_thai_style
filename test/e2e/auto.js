@@ -2,7 +2,7 @@
 // ใช้หน้าต่างจริง เพราะโหมดไม่มีหน้าจอ YouTube ตัดสตรีมหลังราว 45 วินาที
 import { launch, check, done, assert, root } from './lib.js';
 import { readFileSync } from 'node:fs';
-import { isKaraoke, sameSong, artistSet } from '../../lib/rank.js';
+import { isKaraoke, isSung, sameSong, artistSet } from '../../lib/rank.js';
 
 const seeds = JSON.parse(readFileSync(new URL('data/seeds.json', root)));
 const artists = artistSet(seeds.artists);
@@ -10,7 +10,7 @@ const app = await launch({ port: 8803, headful: true });
 
 await app.playing();
 
-await check('คิวว่าง จบเพลง 5 รอบ ได้ 5 เพลงไม่ซ้ำ เป็นคาราโอเกะทั้งหมด', async () => {
+await check('คิวว่าง จบเพลง 5 รอบ ได้ 5 เพลงไม่ซ้ำ เป็นเพลงที่มีคนร้องทั้งหมด', async () => {
   const got = [];
   for (let i = 0; i < 5; i++) {
     await app.finishSong();
@@ -19,7 +19,7 @@ await check('คิวว่าง จบเพลง 5 รอบ ได้ 5 �
     got.push((await app.state()).current);
   }
   const all = [(await app.state()).history.at(-1), ...got];
-  for (const s of got) assert.ok(isKaraoke(s), s.title);
+  for (const s of got) assert.ok(isSung(s), s.title);
   for (let i = 0; i < all.length; i++) {
     for (let j = i + 1; j < all.length; j++) {
       assert.notEqual(all[i].id, all[j].id);
@@ -39,7 +39,10 @@ await check('จองระหว่างเพลงอัตโนมัต�
   const booked = (await app.state()).queue[0];
   await app.finishSong();
   assert.equal((await app.playing()).id, booked.id);
-  return message;
+  assert.ok(isKaraoke(booked), 'เพลงที่จองยังต้องเป็นคาราโอเกะ');
+  const next = await app.wait('เพลงต่อจากคาราโอเกะ', 'window.karaoke.upcoming', 30000);
+  assert.ok(isSung(next) && !sameSong(next.title, booked.title, artists), next.title);
+  return `${message} → ต่อด้วย ${next.title}`;
 });
 
 await app.close();

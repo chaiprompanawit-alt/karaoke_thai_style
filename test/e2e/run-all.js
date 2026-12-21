@@ -3,7 +3,7 @@
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
-const waiting = ['stall', 'problem-loop', 'problem-ytdlp', 'problem-offline-start', 'flow', 'auto', 'problems', 'queue', 'launcher', 'api'];
+const waiting = ['stall', 'problem-loop', 'problem-ytdlp', 'problem-offline-start', 'flow', 'auto', 'problems', 'queue', 'launcher', 'api', 'intro'];
 const failed = [];
 
 function run(name) {
@@ -20,7 +20,7 @@ function run(name) {
     });
   });
 }
-await run('startup'); // จับเวลา จึงรันเดี่ยวก่อน
+for (const name of ['startup', 'cast']) await run(name); // วัดเวลาและความลื่นของภาพ จึงรันเดี่ยวก่อน
 await Promise.all(Array.from({ length: 4 }, async () => { while (waiting.length) await run(waiting.shift()); }));
 console.log(failed.length ? `\nชุดที่ไม่ผ่าน: ${failed.join(', ')}` : '\nผ่านทุกชุด');
 process.exit(failed.length ? 1 : 0);

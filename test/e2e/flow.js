@@ -1,4 +1,5 @@
 // ขั้น 3: ใช้ทั้งโปรแกรมด้วยคีย์บอร์ดอย่างเดียว ปุ่มทุกแถว และหน้าจอสองขนาด
+import { introSeconds } from '../../lib/rank.js';
 import { launch, check, done, assert, sleep, waitFor, root } from './lib.js';
 
 const shots = decodeURIComponent(new URL('test/screenshots/', root).pathname);
@@ -103,7 +104,8 @@ await check('Home เริ่มเพลงเดิมใหม่', async ()
   await app.wait('ไปที่ 60', 'window.karaoke.player.raw.getCurrentTime() > 55');
   const id = (await current()).id;
   await app.key('Home');
-  await app.wait('กลับต้นเพลง', 'window.karaoke.player.raw.getCurrentTime() < 8');
+  const start = introSeconds((await app.state()).current); // GMM Karaoke เริ่มหลังอินโทรของค่าย
+  await app.wait('กลับต้นเพลง', `window.karaoke.player.raw.getCurrentTime() < ${start + 8}`);
   assert.equal((await current()).id, id);
 });
 

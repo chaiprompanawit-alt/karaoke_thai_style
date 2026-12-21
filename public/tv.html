@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>คาราโอเกะบนทีวี</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: #000; color: #f2f3f5; font-family: "Noto Sans Thai", "Noto Sans", "Leelawadee UI", Arial, sans-serif; line-height: 1.7; }
+    video { position: fixed; top: 0; left: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+    #note { position: fixed; top: 0; left: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 6vw; background: #0d0f14; }
+    #note.off { display: none; }
+    #title { font-size: 4vw; }
+    #detail { font-size: 2.2vw; color: #9aa1ad; }
+  </style>
+</head>
+<body>
+  <video id="screen" autoplay playsinline></video>
+  <div id="note"><div id="title">กำลังต่อกับคอมพิวเตอร์…</div><div id="detail"></div></div>
+  <script src="/tv.js"></script>
+</body>
+</html>

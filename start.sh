@@ -32,5 +32,5 @@ if ! ours; then
 fi
 
 # shellcheck disable=SC2086
-exec "$CHROME" --app="$URL" --user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required \
+exec "$CHROME" --app="$URL" --user-data-dir="$PROFILE" --autoplay-policy=no-user-gesture-required --auto-accept-this-tab-capture \
   ${KARAOKE_WINDOW---start-fullscreen} --no-first-run --no-default-browser-check ${KARAOKE_CHROME_FLAGS:-}

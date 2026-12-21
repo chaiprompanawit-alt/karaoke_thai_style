@@ -29,7 +29,7 @@ export function stopServer(port) {
   if (pid) process.kill(pid);
 }
 
-async function connect(wsUrl) {
+export async function connect(wsUrl) {
   const ws = new WebSocket(wsUrl);
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
   let id = 0;
@@ -50,11 +50,11 @@ async function connect(wsUrl) {
 
 const KEYS = {
   Enter: ['Enter', 13, '\r'], Escape: ['Escape', 27], ArrowUp: ['ArrowUp', 38], ArrowDown: ['ArrowDown', 40],
-  Delete: ['Delete', 46], Home: ['Home', 36], F5: ['F5', 116], F6: ['F6', 117], F7: ['F7', 118],
+  Delete: ['Delete', 46], Home: ['Home', 36], F5: ['F5', 116], F6: ['F6', 117], F7: ['F7', 118], F8: ['F8', 119],
   Minus: ['-', 189, '-'], Equal: ['=', 187, '='], NumpadAdd: ['+', 107, '+'], NumpadSubtract: ['-', 109, '-'],
 };
 
-export async function launch({ port, env = {}, profile, flags = '', headful = false }) {
+export async function launch({ port, env = {}, profile, flags = '', headful = false, mute = true }) {
   const debugPort = port + 1000;
   const own = !profile;
   profile ||= fs.mkdtempSync(path.join(os.tmpdir(), 'karaoke-test-'));
@@ -63,7 +63,7 @@ export async function launch({ port, env = {}, profile, flags = '', headful = fa
     stdio: ['ignore', 'ignore', 'pipe'],
     env: {
       ...process.env, ...env, KARAOKE_PORT: String(port), KARAOKE_PROFILE: profile,
-      KARAOKE_CHROME_FLAGS: `${headful ? '--window-size=900,600' : '--headless=new --window-size=1920,1080'} --mute-audio --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${debugPort} ${flags}`,
+      KARAOKE_CHROME_FLAGS: `${headful ? '--window-size=900,600' : '--headless=new --window-size=1920,1080'}${mute ? ' --mute-audio' : ''} --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --remote-debugging-port=${debugPort} ${flags}`,
       ...(headful ? { KARAOKE_WINDOW: '' } : {}),
     },
   });

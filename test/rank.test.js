@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { rank, isKaraoke, sameSong, artistSet, alternates, normalizeName } from '../lib/rank.js';
+import { rank, isKaraoke, sameSong, artistSet, alternates, normalizeName, rankSung, songQuery, introSeconds } from '../lib/rank.js';
 
 export function tsv(name, withQuery) {
   return readFileSync(new URL(`../reference/${name}`, import.meta.url), 'utf8')
@@ -128,4 +128,23 @@ test('คลิปสำรองต้องเป็นเพลงเดี�
       assert.ok(normalizeName(alt.title).includes(normalizeName(key)), `${q} -> ${alt.title}`);
     }
   }
+});
+
+test('เพลงที่ระบบเปิดเอง: เอาเฉพาะที่มีคนร้อง ต้นฉบับทางการขึ้นก่อน', () => {
+  const it = (title, channel = 'ช่อง', duration = 240) => ({ id: title.slice(0, 11), title, channel, duration });
+  const got = rankSung([
+    it('แพ้ใจ cover by นักร้องคนหนึ่ง'), it('แพ้ใจ คาราโอเกะ'), it('ซมซาน - LOSO', 'GMM Karaoke'), it('แสงสุดท้าย', 'bodyslam'),
+    it('ใจสั่งมา backing track'), it('คุยข่าวบันเทิง'), it('คนล่าฝัน (Official Music Video)'), it('อัลบั้ม ขี้เมา [Official Longplay]', 'x', 500), it('มหาลัย Official MV', 'x', 900),
+  ]).map((x) => x.title);
+  assert.deepEqual(got, ['คนล่าฝัน (Official Music Video)', 'แสงสุดท้าย', 'แพ้ใจ cover by นักร้องคนหนึ่ง']);
+});
+
+test('คำค้นหาต้นฉบับจากชื่อคลิปคาราโอเกะ', () => {
+  assert.equal(songQuery('คาราโอเกะ ใจสั่งมา (Jai-Sung-Mah) - LOSO [ Original Karaoke ]'), 'ใจสั่งมา - LOSO');
+  assert.equal(songQuery('♬ใจรัก สุชาติ ชวางกูร #karaoke #คาราโอเกะ'), 'ใจรัก สุชาติ ชวางกูร');
+});
+
+test('ข้ามอินโทรเฉพาะช่อง GMM Karaoke', () => {
+  assert.equal(introSeconds({ channel: 'GMM Karaoke' }), 14);
+  for (const channel of ['GMM GRAMMY OFFICIAL', 'NJ MUSIC', 'GMM Karaoke แฟนคลับ', '', undefined]) assert.equal(introSeconds({ channel }), 0);
 });

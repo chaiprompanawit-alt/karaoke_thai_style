@@ -62,6 +62,7 @@ export function loadApi(onFail, retryMs = 30000) {
 export function createPlayer(YT, elementId, { onEnded, onError, onPlaying, onStall, onState }) {
   return new Promise((resolve) => {
     let wanted = null; // id ที่สั่งเล่นล่าสุด
+    let from = 0; // วินาทีที่เริ่มเล่น (ข้ามอินโทรของค่าย)
     let expected = false; // ควรกำลังเล่นอยู่ไหม (false เมื่อหยุดเอง)
     let endedFor = null;
     const stall = createStallTimer();
@@ -90,7 +91,7 @@ export function createPlayer(YT, elementId, { onEnded, onError, onPlaying, onSta
     });
     const api = {
       raw: player,
-      load(id) { wanted = id; endedFor = null; expected = true; stall.reset(); player.loadVideoById(id); },
+      load(id, startSeconds = 0) { wanted = id; from = startSeconds; endedFor = null; expected = true; stall.reset(); player.loadVideoById({ videoId: id, startSeconds: from }); },
       toggle() {
         if (!wanted) return false;
         if (player.getPlayerState() === YT.PlayerState.PLAYING) { expected = false; player.pauseVideo(); return true; }
@@ -99,7 +100,7 @@ export function createPlayer(YT, elementId, { onEnded, onError, onPlaying, onSta
         player.playVideo();
         return false;
       },
-      restart() { if (!wanted) return; endedFor = null; expected = true; stall.reset(); player.seekTo(0, true); player.playVideo(); },
+      restart() { if (!wanted) return; endedFor = null; expected = true; stall.reset(); player.seekTo(from, true); player.playVideo(); },
       stop() { wanted = null; expected = false; player.stopVideo(); },
     };
     setInterval(() => {

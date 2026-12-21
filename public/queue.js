@@ -1,5 +1,5 @@
 // ตรรกะคิวและการเลือกเพลงถัดไป (ฟังก์ชันล้วน คืนสถานะใหม่เสมอ)
-import { isKaraoke, rank, sameSong, artistSet } from '../lib/rank.js';
+import { rankSung, sameSong, artistSet } from '../lib/rank.js';
 
 export const HISTORY_MAX = 50;
 
@@ -70,12 +70,12 @@ export function useAlternate(state) {
   return { ...state, current: entry, history: remember(state.history, entry) };
 }
 
-// เพลงที่ระบบจะเปิดเอง ต้องเป็นคาราโอเกะ ไม่ซ้ำ id และไม่ซ้ำชื่อเพลงใน 50 เพลงล่าสุด
+// เพลงที่ระบบจะเปิดเอง ต้องมีคนร้อง ไม่ใช่คาราโอเกะ ไม่ซ้ำ id และไม่ซ้ำชื่อเพลงใน 50 เพลงล่าสุด
 export function pickAuto(candidates, history, { knownArtists = [], avoid = [], random = null, pool = 5 } = {}) {
   const past = [...history, ...avoid].slice(0, HISTORY_MAX + avoid.length);
   const artists = artistSet(knownArtists);
-  const fresh = rank(candidates).filter(
-    (c) => isKaraoke(c) && !past.some((h) => h.id === c.id || sameSong(h.title, c.title, artists)),
+  const fresh = rankSung(candidates).filter(
+    (c) => !past.some((h) => h.id === c.id || sameSong(h.title, c.title, artists)),
   );
   if (!fresh.length) return null;
   return fresh[random ? Math.floor(random() * Math.min(pool, fresh.length)) : 0];
