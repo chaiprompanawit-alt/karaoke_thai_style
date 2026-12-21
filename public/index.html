@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>คาราโอเกะ</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="top">
+    <section id="stage"><div id="player"></div></section>
+    <aside id="side">
+      <h1 id="queue-title">คิวเพลง</h1>
+      <ol id="queue"></ol>
+    </aside>
+  </main>
+  <footer id="bar">
+    <div id="row">
+      <div id="search">
+        <label id="box"><span>พิมพ์ชื่อเพลง:</span>
+          <input id="q" type="text" maxlength="100" autocomplete="off" autocorrect="off" spellcheck="false" autofocus>
+        </label>
+        <div id="msg" role="status"></div>
+      </div>
+      <div id="now">
+        <div id="now-line"><span id="now-badge" class="badge" hidden>เปิดให้อัตโนมัติ</span><span id="now-title"></span></div>
+        <div id="next-line"><span class="label">เพลงต่อไป</span><span id="next-badge" class="badge" hidden>เปิดให้อัตโนมัติ</span><span id="next-title"></span></div>
+      </div>
+    </div>
+    <div id="panel">
+      <div id="suggest"></div>
+      <ol id="results"></ol>
+    </div>
+  </footer>
+  <div id="blocked" hidden></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

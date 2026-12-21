@@ -1,0 +1,5 @@
+<!doctype html><meta name="referrer" content="strict-origin-when-cross-origin"><div id=p></div><pre id=o></pre><script src="https://www.youtube.com/iframe_api"></script><script>
+const ids=location.hash.slice(1).split(',');let i=0,pl,t,out=[];
+function next(r){clearTimeout(t);if(r)out.push(ids[i++]+' '+r);document.title=(i>=ids.length?'DONE ':'')+out.join(' | ');if(i<ids.length){pl.loadVideoById(ids[i]);t=setTimeout(()=>next('TIMEOUT state='+pl.getPlayerState()),15000)}}
+function onYouTubeIframeAPIReady(){pl=new YT.Player('p',{width:960,height:540,playerVars:{autoplay:1},events:{onReady:()=>next(),onError:e=>next('ERR'+e.data),onStateChange:e=>{if(e.data==1&&pl.getVideoData().video_id==ids[i])setTimeout(()=>next('PLAY t='+pl.getCurrentTime().toFixed(1)),2500)}}})}
+</script>

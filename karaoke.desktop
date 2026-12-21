@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=คาราโอเกะ
+Comment=พิมพ์ชื่อเพลงแล้วร้องได้เลย
+Exec="/home/miecnx/เอกสาร/Ai_pj/karaoke/start.sh"
+Icon=audio-input-microphone
+Terminal=false
+Categories=AudioVideo;Music;

@@ -1,0 +1,69 @@
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+:root {
+  --bg: #0d0f14; --panel: #171a22; --line: #2a2f3b; --text: #f2f3f5; --dim: #9aa1ad; --red: #c8102e; --amber: #ffc857;
+  --big: clamp(21px, 1.5vw, 40px);
+  --row: clamp(19px, 1.3vw, 34px);
+  --small: clamp(15px, 0.95vw, 24px);
+}
+html, body { height: 100%; overflow: hidden; }
+body {
+  display: flex; flex-direction: column;
+  background: var(--bg); color: var(--text);
+  font-family: "Noto Sans Thai", "Noto Sans", sans-serif;
+  line-height: 1.7; /* สระบนล่างและวรรณยุกต์ต้องไม่โดนตัด */
+}
+ol { list-style: none; }
+
+/* วิดีโอ คิว และแถบล่างอยู่คนละกรอบ ไม่มีอะไรวางทับเครื่องเล่น */
+#top { flex: 1; min-height: 0; display: flex; }
+#stage { flex: 1; min-width: 0; background: #000; overflow: hidden; }
+#stage > * { display: block; width: 100%; height: 100%; border: 0; }
+#side { width: clamp(280px, 23vw, 620px); flex: none; display: flex; flex-direction: column; background: var(--panel); border-left: 2px solid var(--line); }
+#side h1 { font-size: var(--big); padding: 6px 16px; border-bottom: 2px solid var(--line); }
+#queue { flex: 1; overflow: hidden auto; }
+#queue li { display: flex; gap: 10px; padding: 4px 16px; border-bottom: 1px solid var(--line); }
+#queue .num { font-size: var(--row); color: var(--amber); min-width: 1.6em; }
+#queue .body { min-width: 0; flex: 1; }
+/* ชื่อในคิวให้ได้สองบรรทัด ตัดบรรทัดเดียวจะไม่เห็นว่าเพลงอะไร */
+#queue .title { font-size: var(--row); line-height: 1.6; white-space: normal; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+#queue .meta { font-size: var(--small); }
+#queue .empty { display: block; color: var(--dim); font-size: var(--small); padding: 12px 16px; }
+
+.title, .meta, #now-title, #next-title, #msg, #suggest { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.meta { color: var(--dim); }
+li.sel { background: var(--red); }
+li.sel .meta, li.sel .num { color: #fff; }
+
+#bar { flex: none; background: var(--panel); border-top: 2px solid var(--line); }
+#row { display: flex; gap: 24px; padding: 6px 16px; }
+#search, #now { flex: 1; min-width: 0; }
+#box { display: flex; align-items: center; gap: 12px; font-size: var(--big); }
+#box span { flex: none; color: var(--dim); }
+#q {
+  flex: 1; min-width: 0; font: inherit; color: var(--text); background: var(--bg);
+  border: 2px solid var(--line); border-radius: 6px; padding: 0 12px; line-height: 1.7; outline: none; caret-color: var(--amber);
+}
+#q:focus { border-color: var(--red); }
+#msg { font-size: var(--small); color: var(--dim); }
+#msg.notice { color: var(--amber); }
+#msg.alert { color: #fff; background: var(--red); padding: 0 10px; border-radius: 4px; white-space: normal; }
+#now-line { display: flex; align-items: center; gap: 10px; font-size: var(--big); }
+#next-line { display: flex; align-items: center; gap: 10px; font-size: var(--small); }
+#now-title, #next-title { min-width: 0; }
+.label { flex: none; color: var(--dim); }
+.badge { flex: none; font-size: var(--small); line-height: 1.6; color: #111; background: var(--amber); border-radius: 4px; padding: 0 8px; }
+
+/* แถบผลค้นหาโผล่เฉพาะตอนพิมพ์ สูงคงที่ วิดีโอจะได้ไม่ขยับไปมา */
+#panel { display: none; padding: 0 16px 8px; }
+body.typing #panel { display: block; }
+#suggest { font-size: var(--small); color: var(--dim); height: 1.7em; }
+#results { height: calc(var(--row) * 1.7 * 5); }
+#results li { display: flex; gap: 16px; align-items: baseline; padding: 0 10px; font-size: var(--row); height: calc(var(--row) * 1.7); border-radius: 4px; }
+#results .title { flex: 1; min-width: 0; }
+#results .meta { flex: none; font-size: var(--small); max-width: 30vw; }
+#results .time { flex: none; font-size: var(--small); color: var(--dim); width: 4em; text-align: right; }
+#results li.sel .time { color: #fff; }
+#results .empty { color: var(--dim); }
+
+#blocked { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px; background: var(--bg); font-size: var(--big); }
