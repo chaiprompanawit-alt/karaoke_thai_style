@@ -5,9 +5,9 @@ export const HISTORY_MAX = 50;
 
 export const emptyState = () => ({ queue: [], current: null, history: [], seq: 0 });
 
-export function makeEntry(item, { auto = false, alts = [] } = {}) {
+export function makeEntry(item, { auto = false, alts = [], singer = '' } = {}) {
   const pick = ({ id, title, channel, duration }) => ({ id, title, channel, duration });
-  return { ...pick(item), alts: alts.slice(0, 3).map(pick), auto };
+  return { ...pick(item), alts: alts.slice(0, 3).map(pick), auto, ...(singer ? { singer } : {}) };
 }
 
 function stamp(state, entry) {

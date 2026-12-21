@@ -2,6 +2,7 @@ import { alternates, introSeconds, isKaraoke, isSung, songQuery } from '../lib/r
 import * as Q from './queue.js';
 import { createCaster } from './cast.js';
 import { createKey, keyText } from './key.js';
+import { cheer, makeScore, splitSinger } from './party.js';
 import { createTiming, recommend } from './recommend.js';
 import { loadApi, createPlayer, decideFailure, MAX_FAILED_SONGS } from './player.js';
 
@@ -97,7 +98,9 @@ function renderQueue() {
   const rows = state.queue.map((e, i) => {
     const li = el('li', i === queueSel ? 'sel' : '');
     const body = el('div', 'body');
-    body.append(el('div', 'title', e.title), el('div', 'meta', `${e.channel} · ${clock(e.duration)}`));
+    const meta = el('div', 'meta', `${e.channel} · ${clock(e.duration)}`);
+    if (e.singer) meta.prepend(el('span', 'who', e.singer), ' · ');
+    body.append(el('div', 'title', e.title), meta);
     li.append(el('span', 'num', String(i + 1)), body);
     li.addEventListener('click', () => clickQueue(i));
     return li;
@@ -121,18 +124,21 @@ function renderNow() {
   const cur = state.current;
   $('now-title').textContent = cur ? cur.title : home === 'wait' ? 'พร้อมร้องแล้ว' : stopped ? 'หยุดอยู่ กด F5 หรือจองเพลงเพื่อเล่นต่อ' : halted ? 'รอเล่นต่อ' : 'กำลังหาเพลง…';
   $('now-badge').hidden = !cur?.auto;
+  $('now-singer').hidden = !cur?.singer;
+  $('now-singer').textContent = cur?.singer || '';
   const next = state.queue[0] || upcoming;
   $('next-title').textContent = next ? next.title : state.current ? 'กำลังเลือกให้…' : '—';
   $('next-badge').hidden = !(next && !state.queue.length);
 }
 
 function renderResults() {
-  const q = input.value.trim();
-  if (!q) return;
+  const { q, singer } = splitSinger(input.value);
+  if (!input.value.trim()) return;
   const hints = suggestions.filter((s) => s !== q);
-  $('suggest').textContent = hints.length ? `คำแนะนำ: ${hints.join('  ·  ')}` : '';
+  $('suggest').replaceChildren(...(singer ? [el('span', 'who', `คนร้อง: ${singer}`), '  ·  '] : []), hints.length ? `คำแนะนำ: ${hints.join('  ·  ')}` : '');
   let rows;
-  if (results?.q !== q) rows = [el('li', 'empty', 'กำลังค้น… กด Enter ได้เลย เดี๋ยวจองอันดับแรกให้')];
+  if (!q) rows = [el('li', 'empty', 'พิมพ์ชื่อเพลงก่อน แล้วต่อท้ายด้วยชื่อคนร้อง เช่น ทะเลใจ /ต้น')];
+  else if (results?.q !== q) rows = [el('li', 'empty', 'กำลังค้น… กด Enter ได้เลย เดี๋ยวจองอันดับแรกให้')];
   else if (results.error) rows = [el('li', 'empty', 'ค้นไม่ได้ เช็กอินเทอร์เน็ต หรืออัปเดต yt-dlp แล้วพิมพ์ใหม่')];
   else if (!results.items.length) rows = [el('li', 'empty', 'ไม่พบเพลง ลองพิมพ์ชื่อศิลปินต่อท้าย')];
   else {
@@ -178,7 +184,7 @@ function searchSongs(q) {
 async function showResults(q) {
   let found;
   try { found = { q, items: await searchSongs(q) }; } catch { found = { q, error: true }; }
-  if (input.value.trim() !== q) return; // ผลของคำเก่า ไม่เอามาทับคำใหม่
+  if (splitSinger(input.value).q !== q) return; // ผลของคำเก่า ไม่เอามาทับคำใหม่
   results = found;
   resultSel = 0;
   renderResults();
@@ -186,21 +192,28 @@ async function showResults(q) {
 
 let suggestTimer = null;
 let searchTimer = null;
+let typed = ''; // ชื่อเพลงที่ค้นล่าสุด
 function onType() {
-  const q = input.value.trim();
-  if (!q) input.value = ''; // เคาะวรรคเฉยๆ ไม่ต้องค้างไว้
+  const { q } = splitSinger(input.value);
+  const open = !!input.value.trim();
+  if (q && q === typed) { // เติมแค่ชื่อคนร้อง ผลค้นและใบที่เลือกไว้คงเดิม
+    setMode('search');
+    return renderResults();
+  }
+  typed = q;
+  if (!open) input.value = ''; // เคาะวรรคเฉยๆ ไม่ต้องค้างไว้
   clearTimeout(suggestTimer);
   clearTimeout(searchTimer);
   resultSel = 0;
   if (results?.q !== q) results = null;
   if (!q) suggestions = [];
-  setMode(q ? 'search' : 'none');
+  setMode(open ? 'search' : 'none');
   renderResults();
   if (!q) return;
   suggestTimer = setTimeout(async () => {
     try {
       const d = await api(`/api/suggest?q=${encodeURIComponent(q)}`);
-      if (input.value.trim() === q) { suggestions = d.suggestions; renderResults(); }
+      if (splitSinger(input.value).q === q) { suggestions = d.suggestions; renderResults(); }
     } catch { /* ไม่มีคำแนะนำก็ได้ */ }
   }, 150);
   searchTimer = setTimeout(() => showResults(q), 500);
@@ -215,7 +228,8 @@ function clearInput() {
 let booking = Promise.resolve(); // จองตามลำดับที่กด Enter แม้ผลค้นมาไม่พร้อมกัน
 
 function enterSong(next) {
-  const q = input.value.trim();
+  const { q, singer } = splitSinger(input.value);
+  if (!q) return; // มีแต่ชื่อคนร้อง
   const shown = results?.q === q && results.items?.length ? { items: results.items, index: resultSel } : null;
   if (shown && (state.current || halted)) flyToQueue($('results').children[resultSel]);
   const pending = shown ? null : searchSongs(q);
@@ -227,7 +241,7 @@ function enterSong(next) {
       const items = shown ? shown.items : await pending;
       const item = items[shown ? shown.index : 0];
       if (!item) return notify(`ไม่พบเพลง "${q}"`);
-      book(Q.makeEntry(item, { alts: alternates(item, items, 3, seeds.artists, q) }), next);
+      book(Q.makeEntry(item, { alts: alternates(item, items, 3, seeds.artists, q), singer }), next);
     } catch {
       notify(`จอง "${q}" ไม่ได้ ค้นหาไม่สำเร็จ เช็กอินเทอร์เน็ต หรืออัปเดต yt-dlp`);
     }
@@ -244,10 +258,11 @@ function book(entry, next) {
   } else {
     render();
   }
-  if (state.current?.uid === uid) notify(`จองแล้ว เล่นเลย · ${entry.title}`);
+  const label = entry.singer ? `${entry.singer} · ${entry.title}` : entry.title;
+  if (state.current?.uid === uid) notify(`จองแล้ว เล่นเลย · ${label}`);
   else {
     const place = state.queue.findIndex((e) => e.uid === uid) + 1;
-    notify(`จองแล้ว คิวที่ ${place}${state.current?.auto ? ' · กด F5 เพื่อร้องเลย' : ''} · ${entry.title}`);
+    notify(`จองแล้ว คิวที่ ${place}${state.current?.auto ? ' · กด F5 เพื่อร้องเลย' : ''} · ${label}`);
   }
 }
 
@@ -329,6 +344,68 @@ function tickRecs() {
   document.body.dataset.recs = recsOn ? 'on' : 'off';
 }
 
+// ---------- ใกล้จบเพลง บอกเพลงต่อไป ----------
+const NEXT_SECONDS = 15;
+function tickNext() {
+  const cur = state.current;
+  const raw = player?.raw;
+  const next = state.queue[0] || upcoming;
+  let left = 0;
+  if (cur && !scoreTimer && raw?.getVideoData?.()?.video_id === cur.id && raw.getDuration() > 60) left = raw.getDuration() - raw.getCurrentTime();
+  const on = !!next && left > 0 && left <= NEXT_SECONDS;
+  document.body.dataset.next = on ? 'on' : 'off';
+  if (!on) return;
+  $('up-label').textContent = next.singer ? `${next.singer} เตรียมตัว` : 'เพลงต่อไป';
+  $('up-label').className = next.singer ? 'who' : '';
+  $('up-title').textContent = songQuery(next.title) || next.title;
+}
+
+// ---------- คะแนนท้ายเพลง ----------
+const SCORE_STORE = 'karaoke.score';
+const SCORE_MS = 7000;
+let scoreOn = localStorage.getItem(SCORE_STORE) !== 'off';
+let scoreTimer = null; // มีค่า = คะแนนอยู่บนจอ
+let countTimer = null;
+
+function renderScoreToggle() {
+  $('score-toggle').setAttribute('aria-checked', String(scoreOn));
+  $('score-toggle').lastChild.textContent = scoreOn ? 'เปิด' : 'ปิด';
+}
+function toggleScore() {
+  scoreOn = !scoreOn;
+  localStorage.setItem(SCORE_STORE, scoreOn ? 'on' : 'off');
+  renderScoreToggle();
+  if (mode === 'queue') keepQueue();
+}
+function hideScore() {
+  clearTimeout(scoreTimer);
+  clearInterval(countTimer);
+  scoreTimer = null;
+  $('score').hidden = true;
+}
+// ให้คะแนนเฉพาะเพลงที่จองมาร้องและเล่นจนจบ
+function songEnded() {
+  const cur = state.current;
+  if (!scoreOn || !cur || cur.auto) return startNext();
+  hideScore();
+  const { score, remark } = makeScore();
+  $('score-who').textContent = cur.singer ? `${cur.singer} ได้` : 'ได้คะแนน';
+  $('score-num').textContent = '0';
+  $('score-remark').textContent = '';
+  $('score').hidden = false;
+  document.body.dataset.next = 'off';
+  scoreTimer = setTimeout(() => startNext(), SCORE_MS);
+  const started = performance.now();
+  countTimer = setInterval(() => {
+    const t = Math.min(1, (performance.now() - started) / 1500);
+    $('score-num').textContent = String(Math.round(score * (1 - (1 - t) ** 3)));
+    if (t < 1) return;
+    clearInterval(countTimer);
+    $('score-remark').textContent = remark;
+    cheer();
+  }, 40);
+}
+
 function bookRec(i) {
   const card = recs.cards[i];
   if (!recsOn || mode === 'search' || !card || card.booked || recs.uid !== state.current?.uid) return;
@@ -342,6 +419,7 @@ function bookRec(i) {
 // ---------- เล่น ----------
 function playCurrent() {
   home = null;
+  hideScore();
   key.reset(); // คีย์ที่ปรับไว้เป็นของเพลงก่อน
   original = state.current;
   retried = false;
@@ -354,6 +432,7 @@ function playCurrent() {
 }
 
 async function startNext(waitSong = false) {
+  hideScore();
   if (home) { // เครื่องเล่นยังโหลดไม่เสร็จก็จำไว้ แล้วเริ่มให้ตอนพร้อม
     home = 'starting';
     homeWait = waitSong;
@@ -440,6 +519,7 @@ function prepareUpcoming() {
 function stop() {
   turn += 1;
   stopped = true;
+  hideScore();
   if (home) home = 'wait';
   clearTimeout(prepareRetry);
   player?.stop();
@@ -597,11 +677,13 @@ function onKey(e) {
   if (mode === 'queue') setMode('queue'); // กดปุ่มอยู่ คิวยังไม่ต้องปิด
   const once = () => { e.preventDefault(); return !e.repeat; };
   if (e.key === 'F5') { if (once()) skip(); } else if (e.key === 'F6') {
-    if (once() && state.current && player) notify(player.toggle() ? 'หยุดชั่วคราว กด F6 เล่นต่อ' : 'เล่นต่อ');
+    if (once() && state.current && player && !scoreTimer) notify(player.toggle() ? 'หยุดชั่วคราว กด F6 เล่นต่อ' : 'เล่นต่อ');
   } else if (e.key === 'F7') { if (once()) { stop(); notify('หยุดแล้ว'); } } else if (e.key === 'Home') {
-    if (once() && state.current) player?.restart();
+    if (once() && state.current) { hideScore(); player?.restart(); }
   } else if (e.key === 'F8') {
     if (once()) caster.toggle();
+  } else if (e.key === 'F9') {
+    if (once()) cheer();
   } else if (/^F[123]$/.test(e.key)) {
     if (once()) bookRec(Number(e.key[1]) - 1);
   } else if (e.key === 'Escape') {
@@ -669,6 +751,9 @@ async function boot() {
   $('count').addEventListener('click', () => (mode === 'queue' ? closeQueue() : setMode('queue')));
   $('home-wait').addEventListener('click', () => startNext(true));
   $('home-queue').addEventListener('click', () => startNext());
+  $('cheer').addEventListener('click', cheer);
+  $('score-toggle').addEventListener('click', toggleScore);
+  renderScoreToggle();
   $('power').addEventListener('click', powerOff);
   new EventSource('/api/alive'); // สายนี้ขาดเมื่อไร เซิร์ฟเวอร์รู้ว่าหน้าต่างปิดแล้วและดับตาม
   $('tv-toggle').addEventListener('click', () => caster.toggle());
@@ -701,13 +786,13 @@ async function boot() {
   const YT = await loadApi(() => setAlert('offline', 'ต่อ YouTube ไม่ได้ เช็กอินเทอร์เน็ต (ลองใหม่ทุก 30 วินาที)'));
   setAlert('offline', null);
   player = await createPlayer(YT, 'player', {
-    onEnded: () => startNext(),
+    onEnded: songEnded,
     onError: handleProblem,
     onStall: () => handleProblem('stall'),
     onPlaying,
   });
 
-  setInterval(tickRecs, 1000);
+  setInterval(() => { tickRecs(); tickNext(); }, 1000);
   if (home === 'starting') startNext(homeWait);
 }
 
@@ -721,6 +806,7 @@ window.karaoke = {
   get mode() { return mode; },
   get recs() { return { ...recs, on: recsOn }; },
   handleProblem,
+  songEnded,
 };
 
 // มีเครื่องเล่นที่เล่นได้หน้าต่างเดียว

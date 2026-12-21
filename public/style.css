@@ -87,14 +87,14 @@ body[data-recs="on"]:not([data-mode="search"]) #recs { opacity: 1; pointer-event
 #queue .meta { font-size: var(--small); }
 #queue .empty { display: block; color: var(--dim); font-size: var(--small); padding: 12px 16px; }
 
-#tv-toggle { flex: none; display: flex; align-items: center; gap: 12px; margin-top: 6px; padding: 6px 16px; font: inherit; font-size: var(--row); color: var(--text); background: none; border: 0; border-top: 2px solid var(--line); cursor: pointer; text-align: left; }
-#tv-toggle span { flex: 1; }
-#tv-toggle i { flex: none; position: relative; width: 2.3em; height: 1.25em; border-radius: 1em; background: #4a5160; transition: background .15s; }
-#tv-toggle i::after { content: ""; position: absolute; top: .15em; left: .15em; width: .95em; height: .95em; border-radius: 50%; background: #fff; transition: left .15s; }
-#tv-toggle b { flex: none; min-width: 2.2em; color: var(--dim); }
-#tv-toggle[aria-checked="true"] i { background: var(--red); }
-#tv-toggle[aria-checked="true"] i::after { left: 1.2em; }
-#tv-toggle[aria-checked="true"] b { color: var(--amber); }
+.toggle { flex: none; display: flex; align-items: center; gap: 12px; margin-top: 6px; padding: 6px 16px; font: inherit; font-size: var(--row); color: var(--text); background: none; border: 0; border-top: 2px solid var(--line); cursor: pointer; text-align: left; }
+.toggle span { flex: 1; }
+.toggle i { flex: none; position: relative; width: 2.3em; height: 1.25em; border-radius: 1em; background: #4a5160; transition: background .15s; }
+.toggle i::after { content: ""; position: absolute; top: .15em; left: .15em; width: .95em; height: .95em; border-radius: 50%; background: #fff; transition: left .15s; }
+.toggle b { flex: none; min-width: 2.2em; color: var(--dim); }
+.toggle[aria-checked="true"] i { background: var(--red); }
+.toggle[aria-checked="true"] i::after { left: 1.2em; }
+.toggle[aria-checked="true"] b { color: var(--amber); }
 /* ที่อยู่ให้พิมพ์บนทีวี ค้างไว้จนทีวีต่อเข้ามา */
 #tv-info { position: fixed; z-index: 1; left: 16px; bottom: calc(var(--bar) + 16px); max-width: 60vw; padding: 8px 16px; background: var(--glass); text-shadow: var(--shade); border: 2px solid var(--line); border-radius: 6px; font-size: var(--small); }
 #tv-info h2 { font-size: var(--row); color: var(--amber); }
@@ -117,10 +117,11 @@ li.sel .meta, li.sel .num { color: #fff; }
 .badge { flex: none; font-size: var(--small); line-height: 1.6; color: #111; background: var(--amber); border-radius: 4px; padding: 0 8px; }
 .chip { flex: none; display: inline-block; font-size: var(--row); }
 #key.on { color: var(--amber); }
-#power { flex: none; display: flex; align-items: center; gap: .4em; font: inherit; line-height: 1.5; color: var(--text); background: none; border: 2px solid var(--line); border-radius: 6px; padding: 0 .7em; cursor: pointer; }
+#power, #cheer { flex: none; display: flex; align-items: center; gap: .4em; font: inherit; line-height: 1.5; color: var(--text); background: none; border: 2px solid var(--line); border-radius: 6px; padding: 0 .7em; cursor: pointer; }
 #power svg { width: 1.1em; height: 1.1em; fill: none; stroke: currentColor; stroke-width: 2.5; stroke-linecap: round; }
-#power:hover { border-color: #fff; }
+#power:hover, #cheer:hover { border-color: #fff; }
 #power.sure { background: var(--red); border-color: var(--red); }
+#cheer kbd { font: inherit; color: var(--amber); }
 /* มีข้อความเมื่อไร ใช้ที่ของชื่อเพลงชั่วคราว จะได้อ่านได้ครบ */
 #msg { display: none; flex: 1; min-width: 0; font-size: var(--row); }
 #msg.notice, #msg.alert { display: block; }
@@ -132,3 +133,19 @@ li.sel .meta, li.sel .num { color: #fff; }
 #results li:not(.empty):hover, #queue li:not(.empty):hover, #count:hover { outline: 2px solid #fff; outline-offset: -2px; border-radius: 6px; }
 
 #blocked { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center; justify-content: center; text-align: center; padding: 40px; background: var(--bg); font-size: var(--big); }
+
+.who { color: var(--amber); font-weight: 700; }
+
+/* ใกล้จบเพลง บอกเพลงต่อไปที่มุมขวาบน เนื้อเพลงอยู่ครึ่งล่าง */
+#up-next { position: fixed; z-index: 1; top: 16px; right: 16px; max-width: min(40vw, 760px); padding: 8px 18px 10px; border-radius: 10px; border-left: 6px solid var(--amber); background: rgb(13 15 20 / .9); text-shadow: var(--shade); opacity: 0; transform: translateX(24px); pointer-events: none; transition: opacity .3s, transform .3s; }
+body[data-next="on"][data-mode="none"] #up-next { opacity: 1; transform: none; }
+#up-label { font-size: var(--row); }
+#up-label.who { font-size: calc(var(--big) * 1.3); }
+#up-title { font-size: var(--big); line-height: 1.6; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+
+#score { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 6%; background: radial-gradient(circle at 50% 45%, #4a0d1a, var(--bg) 70%); }
+#score-who { font-size: calc(var(--big) * 1.3); max-width: 100%; }
+#score-num { font-size: clamp(150px, 17vw, 430px); font-weight: 800; line-height: 1.15; color: var(--amber); font-variant-numeric: tabular-nums; }
+#score-remark { font-size: calc(var(--big) * 1.6); font-weight: 700; min-height: 1.7em; }
+#score-hint { margin-top: calc(var(--big) * .8); }
+.bit { position: fixed; z-index: 6; bottom: 0; pointer-events: none; will-change: transform; }
